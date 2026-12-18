@@ -2150,7 +2150,22 @@ function renderMovimientos(){
     const pagHasta=(mes,anio,dia)=>movsDelMes(mes,anio).filter(m=>m.tipo==="Gasto"&&m.estado==="Pagado"&&(!dia||parseInt((m.fecha||"").split("-")[2])<=dia)).reduce((a,m)=>a+Number(m.importe||0),0);
     let a=now.gastos, b=prev.gastos, etiqueta="";
     if(esActual){ const dia=hoyD.getDate(); a=pagHasta(currentMes,currentAnio,dia); b=pagHasta(prev.mes,prev.anio,dia); etiqueta=` al día ${dia}`; }
-    if(!b){ comp=`<div class="mm-tit">Cómo vas este mes</div><p class="mm-p">Hasta hoy pagaste <b>${fmtMoney(a)}</b> en ${currentMes}. Todavía es muy pronto para comparar con ${pn}.</p>`; }
+    if(!b && esActual){
+      // Noviembre no tiene gastos marcados como Pagado hasta ese día: probar sin mirar el estado, y si no, contra el total del mes.
+      const dia=hoyD.getDate();
+      const porFecha=movsDelMes(prev.mes,prev.anio).filter(m=>m.tipo==="Gasto"&&parseInt((m.fecha||"").split("-")[2])<=dia).reduce((x,m)=>x+Number(m.importe||0),0);
+      if(porFecha>0){ b=porFecha; etiqueta=` al día ${dia}`; }
+    }
+    if(!b){
+      if(esActual && prev.gastos>0 && a>0){
+        const falta=prev.gastos-a, pct=Math.round(a/prev.gastos*100);
+        comp=`<div class="mm-tit">Cómo vas este mes <span class="mm-vs">vs ${pn} completo</span></div>
+        <div class="mm-big ${a>prev.gastos?'neg':'pos'}">${pct}%</div>
+        <p class="mm-p">Ya pagaste <b>${fmtMoney(a)}</b> en ${currentMes}; ${pn} cerró en <b>${fmtMoney(prev.gastos)}</b>. ${falta>0?`Estás ${fmtMoney(falta)} por debajo de todo ${pn}.`:`Ya superaste todo ${pn} por ${fmtMoney(-falta)}.`}</p>`;
+      } else {
+        comp=`<div class="mm-tit">Cómo vas este mes</div><p class="mm-p">Hasta hoy pagaste <b>${fmtMoney(a)}</b> en ${currentMes}. Todavía es muy pronto para comparar con ${pn}.</p>`;
+      }
+    }
     else {
     const dg=(a-b)/b*100, up=dg>0;
     comp=`<div class="mm-tit">Cómo vas este mes <span class="mm-vs">vs ${pn}${etiqueta}</span></div>
@@ -3250,7 +3265,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-18.69";
+const APP_BUILD = "2026-12-18.70";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();
