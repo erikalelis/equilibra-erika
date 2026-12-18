@@ -637,6 +637,35 @@ tbody tr:hover{background:var(--petrol-100);}
   .form-grid{grid-template-columns:1fr;}
   header.topbar{padding:12px 14px;}
 }
+
+/* ---- Mi plan ---- */
+.plan-cta{display:flex;flex-direction:column;gap:2px;align-items:flex-start;width:100%;text-align:left;border:none;border-radius:16px;padding:10px 14px;margin-bottom:10px;background:linear-gradient(135deg,var(--petrol-700),var(--petrol-600));color:#fff;cursor:pointer;font-family:inherit;}
+.plan-cta b{font-size:17px}.plan-cta span{font-size:13px;opacity:.85}
+.pl-step{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:12px;margin-bottom:10px;box-shadow:var(--shadow);}
+.pl-step h3{margin:0 0 3px;font-size:15px;display:flex;align-items:center;gap:8px}
+.pl-step h3 i{font-style:normal;background:var(--petrol-700);color:#fff;border-radius:999px;width:20px;height:20px;font-size:11px;display:inline-flex;align-items:center;justify-content:center}
+.pl-help{font-size:12px;color:var(--text-muted);margin:0 0 8px;line-height:1.35}
+.pl-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.pl-row>*{min-width:0}.pl-row input{width:100%;min-width:0;box-sizing:border-box}.pl-row.three{grid-template-columns:repeat(3,1fr)}.pl-row .form-field label{font-size:11.5px;margin-bottom:3px;white-space:nowrap}.pl-row input{padding:7px 8px!important;font-size:14px!important;border-radius:10px!important}
+.pl-chips{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 0}
+.pl-chip{background:var(--bg-soft,rgba(120,150,160,.12));border-radius:10px;padding:6px 8px;font-size:11px;line-height:1.25}
+.pl-chip b{display:block;font-size:13.5px}
+.pl-card{border:1px solid var(--border);border-radius:12px;padding:8px 10px;margin-bottom:8px}
+.pl-card h4{margin:0 0 6px;font-size:13.5px}
+.pl-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
+.pl-seg button{border:1px solid var(--border);background:transparent;color:inherit;border-radius:10px;padding:7px 9px;font-family:inherit;font-weight:700;font-size:12.5px;cursor:pointer;text-align:left}
+.pl-seg button small{display:block;font-weight:500;opacity:.7;margin-top:2px}
+.pl-seg button.on{border-color:var(--petrol-600);background:rgba(46,143,151,.14)}
+.pl-result{border-radius:14px;padding:11px 12px;margin:10px 0;background:rgba(46,143,151,.12);border:1px solid rgba(46,143,151,.35)}
+.pl-result h4{margin:0 0 4px;font-size:14px}
+.pl-line{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--border);font-size:12.5px}
+.pl-line:last-child{border-bottom:none}
+.pl-bad{color:#FF9C8F}.pl-good{color:#6BE0A8}
+.pl-bar{height:7px;border-radius:999px;background:rgba(120,150,160,.2);overflow:hidden;margin:4px 0}
+.pl-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--petrol-600),var(--accent))}
+.pl-steps{margin:6px 0 0;padding-left:18px;font-size:12.5px;line-height:1.45}.pl-fold summary{cursor:pointer;font-weight:700;font-size:14px}
+.pl-note{font-size:11px;color:var(--text-muted);margin-top:10px}
+.pl-range{width:100%}
 </style>
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png" type="image/png"><link rel="apple-touch-icon" href="icon-192.png"></head>
 <body data-view="inicio" data-theme="light">
@@ -824,6 +853,9 @@ tbody tr:hover{background:var(--petrol-100);}
         <div class="reco-card" id="planDeudas" style="margin-top:22px"></div>
       </section>
 
+      <!-- MI PLAN -->
+      <section class="view" id="view-plan"><div id="planRoot"></div></section>
+
       <!-- CENTRO MIA -->
       <section class="view" id="view-centro-mia">
         <div class="kpi-grid" id="miaKpi" style="grid-template-columns:repeat(3,1fr)"></div>
@@ -869,6 +901,7 @@ const MENU = [
   {id:"recurrentes", label:"Gastos recurrentes", soon:false},
   {id:"tarjetas", label:"Tarjetas", soon:false},
   {id:"deudas", label:"Préstamos", soon:false},
+  {id:"plan", label:"Mi plan", soon:false},
   {id:"centro-mia", label:"Centro Mia", soon:false},
 ];
 
@@ -1372,6 +1405,7 @@ function renderBottomNav(){
 }
 function openMasSheet(){
   const secc = {
+    plan:["Mi plan","Aguinaldo, salir de deudas, fondo de emergencia y viaje."],
     "centro-mia":["Centro Mia","Todo lo que se gasta en Mia, en un solo lugar."]
   };
   const items = MENU.filter(m=>secc[m.id]).map(m=>`<button class="mas-item" data-mas="${m.id}"><strong>${secc[m.id][0]}</strong><span>${secc[m.id][1]}</span></button>`).join("");
@@ -1422,6 +1456,7 @@ function subtitleFor(id){
     recurrentes:"Gastos que se repiten cada mes",
     tarjetas:"Tarjetas, cuotas y simulador",
     deudas:"Tus cuotas mes a mes",
+    plan:"Aguinaldo, tarjetas, fondo de emergencia y viaje",
     "centro-mia":"Todo lo que se gasta en Mia, en un solo lugar",
   }[id] || "";
 }
@@ -1433,6 +1468,7 @@ function renderView(id){
   if(id==="tarjetas") renderTarjetas();
   if(id==="deudas") renderDeudas();
   if(id==="centro-mia") renderCentroMia();
+  if(id==="plan") renderPlan();
 }
 
 /* ===================== PERIOD SELECTORS ===================== */
@@ -2933,6 +2969,204 @@ document.getElementById("btnResetData").onclick = ()=>{
   toast("Se borraron todos los datos. La planilla quedó vacía y lista para compartir.");
 };
 
+
+/* ===================== MI PLAN: aguinaldo, salir de deudas, fondo de emergencia y viaje ===================== */
+function planGet(){
+  const p = state.plan = state.plan || {};
+  if(p.aguinaldo===undefined) Object.assign(p,{aguinaldo:0, pctEmerg:20, pctViaje:0, estrategia:"tasa", extra:0, mesesFondo:3, gastosBase:0, emergAporte:0, tasas:{}, viaje:{meta:0, fecha:(new Date().getFullYear()+1)+"-11", actual:0}});
+  p.tasas = p.tasas || {}; p.viaje = p.viaje || {meta:0, fecha:"", actual:0};
+  return p;
+}
+function planTarjetas(){
+  const p = planGet();
+  return state.tarjetas.filter(t=>t.estado!=="Inactiva").map(t=>{
+    const saldo = Number(t.saldoFinanciado)>0 ? Number(t.saldoFinanciado) : (Number(t.consumo)||0);
+    const tasaTxt = p.tasas[t.id]!==undefined ? p.tasas[t.id] : String(t.tasa||"").replace(",",".").replace(/[^0-9.]/g,"");
+    return { id:t.id, nombre:t.nombre||"Tarjeta", saldo, min:Number(t.pagoMinimo)||0, tasaTxt, r:(Number(tasaTxt)||0)/100 };
+  });
+}
+// Simula mes a mes: se paga el mínimo de todas y TODO lo demás (extra + mínimos que se liberan) va a la que toca primero.
+function planSimular(cards, lump, extra, orden){
+  const C = cards.map(c=>({...c, b:c.saldo}));
+  const prio = ()=> C.filter(c=>c.b>0.5).sort(orden==="tasa" ? (a,b)=>(b.r-a.r)||(a.b-b.b) : (a,b)=>a.b-b.b);
+  let rest = lump; const pagos0 = {};
+  for(const c of prio()){ if(rest<=0) break; const p = Math.min(rest, c.b); c.b -= p; rest -= p; pagos0[c.id] = p; }
+  const quedan0 = {}; C.forEach(c=>{ quedan0[c.id] = c.b; });
+  const presupuesto = cards.reduce((a,c)=>a+c.min,0) + extra;
+  let meses = 0, interes = 0;
+  while(C.some(c=>c.b>0.5) && meses<240){
+    meses++;
+    C.forEach(c=>{ const i = c.b*c.r; c.b += i; interes += i; });
+    let bud = presupuesto;
+    C.forEach(c=>{ if(c.b>0){ const p = Math.min(c.min, c.b, bud); c.b -= p; bud -= p; } });
+    for(const c of prio()){ if(bud<=0) break; const p = Math.min(bud, c.b); c.b -= p; bud -= p; }
+  }
+  return { meses, interes, pagos0, quedan0, sobrante:rest, noTermina: meses>=240 && C.some(c=>c.b>0.5) };
+}
+// Qué pasaría pagando solo el mínimo de cada una.
+function planSoloMinimos(cards){
+  let meses = 0, interes = 0, noTermina = false;
+  cards.forEach(c=>{
+    let b = c.saldo, m = 0;
+    while(b>0.5 && m<240){ const i = b*c.r; interes += i; b += i; b -= Math.min(c.min, b); m++; }
+    if(b>0.5) noTermina = true;
+    meses = Math.max(meses, m);
+  });
+  return { meses, interes, noTermina };
+}
+function planMesesATexto(n){ const a=Math.floor(n/12), m=n%12; return (a?a+(a===1?" año":" años"):"")+(a&&m?" y ":"")+(m||!a?m+(m===1?" mes":" meses"):""); }
+function planFechaTexto(n){ const ym = ymAdd(ymDeHoy(), n); return ymLabel(ym); }
+function planGastoPromedio(){
+  const out = []; let m = {mes:currentMes, anio:currentAnio};
+  for(let i=0;i<4;i++){ const t = totalesDelMes(m.mes, m.anio); if(t.gastos>0) out.push(t.gastos); m = mesAnterior(m.mes, m.anio); }
+  return out.length ? Math.round(out.reduce((a,b)=>a+b,0)/out.length) : 0;
+}
+function planInp(label, key, val, extra){
+  return `<div class="form-field" style="margin:0"><label>${label}</label><input type="number" inputmode="decimal" step="any" data-p="${key}" value="${val===0||val==null?'':val}" ${extra||''}></div>`;
+}
+function renderPlan(){
+  const p = planGet(), root = document.getElementById("planRoot");
+  const cards = planTarjetas();
+  const tot = totalesDelMes(currentMes, currentAnio);
+  const libre = tot.resultado;
+  const agui = Number(p.aguinaldo)||0;
+  const pE = Math.min(80, Math.max(0, Number(p.pctEmerg)||0)), pV = Math.min(60, Math.max(0, Number(p.pctViaje)||0));
+  const mE = Math.round(agui*pE/100), mV = Math.round(agui*pV/100), mD = Math.max(0, agui - mE - mV);
+  const extra = Number(p.extra)||0;
+  const hayDeuda = cards.some(c=>c.saldo>0);
+  const sinTasa = cards.some(c=>c.saldo>0 && !(c.r>0));
+  const sim = hayDeuda ? planSimular(cards, mD, extra, p.estrategia) : null;
+  const simOtra = hayDeuda ? planSimular(cards, mD, extra, p.estrategia==="tasa" ? "chica" : "tasa") : null;
+  const base = hayDeuda ? planSoloMinimos(cards) : null;
+  const deudaTotal = cards.reduce((a,c)=>a+c.saldo,0);
+
+  // Fondo de emergencia
+  const gastosBase = Number(p.gastosBase)>0 ? Number(p.gastosBase) : planGastoPromedio();
+  const metaFondo = gastosBase * (Number(p.mesesFondo)||3);
+  const fondoAct = Number(state.config.fondoEmergencia)||0;
+  const fondoFinal = fondoAct + mE;
+  const faltaFondo = Math.max(0, metaFondo - fondoFinal);
+  const aporteF = Number(p.emergAporte)||0;
+  const mesesFondo = faltaFondo>0 && aporteF>0 ? Math.ceil(faltaFondo/aporteF) : 0;
+
+  // Viaje
+  const v = p.viaje, metaV = Number(v.meta)||0, actV = (Number(v.actual)||0) + mV;
+  const mesesV = /^\d{4}-\d{2}$/.test(v.fecha||"") ? Math.max(0, ymDiff(v.fecha, ymDeHoy())) : 0;
+  const faltaV = Math.max(0, metaV - actV);
+  const porMesV = mesesV>0 ? Math.ceil(faltaV/mesesV) : faltaV;
+
+  const planMensual = extra + aporteF + porMesV;
+  const alcanza = libre - planMensual;
+
+  const cardsHTML = cards.length ? cards.map(c=>`<div class="pl-card"><h4>💳 ${c.nombre}</h4>
+      <div class="pl-row three">
+        ${planInp("Debo","t:"+c.id+":saldo", c.saldo)}
+        ${planInp("Mínimo","t:"+c.id+":min", c.min)}
+        ${planInp("Interés %","t:"+c.id+":tasa", c.tasaTxt, 'placeholder="8"')}
+      </div></div>`).join("") : `<div class="pl-help">Todavía no cargaste tarjetas. Andá a <b>Tarjetas</b> y tocá “+ Nueva tarjeta”, o cargalas desde acá abajo.</div>`;
+
+  const orden = sim ? Object.keys(sim.pagos0).map(id=>{ const c = cards.find(x=>x.id===id); return `<div class="pl-line"><span>Pagá a <b>${c.nombre}</b></span><b>${fmtMoney(sim.pagos0[id])}</b></div>`; }).join("") : "";
+  const quedan = sim ? cards.filter(c=>c.saldo>0).map(c=>`<div class="pl-line"><span>${c.nombre}: te queda debiendo</span><b>${fmtMoney(sim.quedan0[c.id])}</b></div>`).join("") : "";
+
+  root.innerHTML = `
+    <p class="pl-help" style="margin-top:0">Guía de cuentas con tus números, no es asesoramiento financiero.</p>
+
+    <div class="pl-step"><h3><i>1</i>Mi aguinaldo</h3>
+            <div class="pl-row">${planInp("Aguinaldo (neto)","aguinaldo", agui)}</div>
+      <label class="pl-help" style="display:block;margin:4px 0 0">Fondo de emergencia: <b>${pE}%</b></label>
+      <input class="pl-range" type="range" min="0" max="60" step="5" value="${pE}" data-p="pctEmerg">
+      <label class="pl-help" style="display:block;margin:4px 0 0">Viaje: <b>${pV}%</b></label>
+      <input class="pl-range" type="range" min="0" max="40" step="5" value="${pV}" data-p="pctViaje">
+      <div class="pl-chips">
+        <div class="pl-chip">Emergencia<b>${fmtMoney(mE)}</b></div>
+        <div class="pl-chip">Viaje<b>${fmtMoney(mV)}</b></div>
+        <div class="pl-chip">Tarjetas<b>${fmtMoney(mD)}</b></div>
+      </div>
+    </div>
+
+    <div class="pl-step"><h3><i>2</i>Mis tarjetas</h3>
+      <p class="pl-help">Total que debés en cada una (consumos, cuotas y financiado). El interés mensual está en tu resumen.</p>
+      ${cardsHTML}
+      ${sinTasa ? `<p class="pl-note">⚠️ Falta el interés de alguna tarjeta: sin eso no puedo calcular cuánto te cuesta pagar solo el mínimo.</p>` : ""}
+            <div class="pl-seg">
+        <button data-est="tasa" class="${p.estrategia==="tasa"?"on":""}">Más interés primero<small>Ahorrás más plata</small></button>
+        <button data-est="chica" class="${p.estrategia==="chica"?"on":""}">Más chica primero<small>La cerrás antes</small></button>
+      </div>
+    </div>
+
+    <div class="pl-step"><h3><i>3</i>Extra por mes para deudas</h3>
+      <p class="pl-help">Además de los mínimos. ${libre>0 ? `Este mes te queda libre <b>${fmtMoney(libre)}</b>.` : `Este mes no queda margen libre: empezá con lo que puedas.`}</p>
+      <div class="pl-row">${planInp("Extra mensual","extra", extra)}<div></div></div>
+    </div>
+
+    ${hayDeuda ? `<div class="pl-result"><h4>🧭 Tu plan para salir de las tarjetas</h4>
+      ${mD>0 ? `<p class="pl-help" style="margin-bottom:6px">Con el aguinaldo:</p>${orden}${quedan}` : `<p class="pl-help">Repartí algo del aguinaldo a tarjetas para ver el plan completo.</p>`}
+      <div class="pl-line"><span>Debés hoy ${fmtMoney(deudaTotal)} · solo mínimos</span><b class="${base.noTermina?"pl-bad":""}">${base.noTermina?"no terminás nunca":planMesesATexto(base.meses)}</b></div>
+      ${!base.noTermina && base.interes>0 ? `<div class="pl-line"><span>Interés que pagarías</span><b>${fmtMoney(base.interes)}</b></div>`:""}
+      <div class="pl-line"><span>Con este plan terminás en</span><b class="${sim.noTermina?"pl-bad":"pl-good"}">${sim.noTermina?"más de 20 años: subí el extra":sim.meses===0?"¡hoy! con el aguinaldo las saldás":planMesesATexto(sim.meses)+" ("+planFechaTexto(sim.meses)+")"}</b></div>
+      ${sim.interes>0 ? `<div class="pl-line"><span>Interés con el plan</span><b>${fmtMoney(sim.interes)}</b></div>`:""}
+      ${!base.noTermina && !sim.noTermina && base.interes>sim.interes ? `<div class="pl-line"><span>Te ahorrás de interés</span><b class="pl-good">${fmtMoney(base.interes-sim.interes)}</b></div>`:""}
+      ${!sim.noTermina && !simOtra.noTermina && Math.abs(simOtra.interes-sim.interes)>1 ? `<p class="pl-note">Si empezaras por ${p.estrategia==="tasa"?"la más chica":"la de más interés"}: ${planMesesATexto(simOtra.meses)} y ${fmtMoney(simOtra.interes)} de interés.</p>`:""}
+    </div>` : ""}
+
+    <div class="pl-step"><h3><i>4</i>Fondo de emergencia</h3>
+            <div class="pl-seg" style="grid-template-columns:repeat(3,1fr)">${[3,4,6].map(n=>`<button data-mf="${n}" class="${(Number(p.mesesFondo)||3)===n?"on":""}">${n} meses</button>`).join("")}</div>
+      <div class="pl-row three">${planInp("Gastos/mes","gastosBase", gastosBase)}${planInp("Ya tengo","fondo", fondoAct)}${planInp("Guardo/mes","emergAporte", aporteF)}</div>
+      <div class="pl-line"><span>Meta (${Number(p.mesesFondo)||3} meses de gastos)</span><b>${fmtMoney(metaFondo)}</b></div>
+      <div class="pl-bar"><i style="width:${metaFondo>0?Math.min(100,fondoFinal/metaFondo*100):0}%"></i></div>
+      <div class="pl-line"><span>Con el aguinaldo · te falta</span><b>${fmtMoney(fondoFinal)} · ${fmtMoney(faltaFondo)}${mesesFondo?" ("+planMesesATexto(mesesFondo)+")":""}</b></div>
+    </div>
+
+    <div class="pl-step"><h3><i>5</i>Viaje sola</h3>
+      <div class="pl-row three">${planInp("Necesito","v:meta", metaV)}${planInp("Ya tengo","v:actual", Number(v.actual)||0)}<div class="form-field" style="margin:0"><label>Fecha</label><input type="month" data-p="v:fecha" value="${v.fecha||""}"></div></div>
+      ${metaV>0 ? `<div class="pl-bar"><i style="width:${Math.min(100,actV/metaV*100)}%"></i></div>
+      <div class="pl-line"><span>Con el aguinaldo · te falta</span><b>${fmtMoney(actV)} · ${fmtMoney(faltaV)}</b></div>
+      <div class="pl-line"><span>Guardar por mes (${mesesV} meses)</span><b>${fmtMoney(porMesV)}</b></div>`:""}
+      <p class="pl-note">Mejor llevar el viaje separado del fondo de emergencia.</p>
+    </div>
+
+    <div class="pl-result"><h4>📅 Tu mes con este plan</h4>
+      <div class="pl-line"><span>Deudas ${fmtMoney(extra)} + emergencia ${fmtMoney(aporteF)} + viaje ${fmtMoney(porMesV)}</span></div>
+      <div class="pl-line"><span><b>Total a separar por mes</b></span><b>${fmtMoney(planMensual)}</b></div>
+      <div class="pl-line"><span>Te queda libre este mes</span><b>${fmtMoney(libre)}</b></div>
+      <p class="pl-note ${alcanza<0?"pl-bad":"pl-good"}" style="font-size:13.5px">${planMensual===0 ? "Completá los pasos para ver si te alcanza." : alcanza>=0 ? "✅ Te alcanza: sobran "+fmtMoney(alcanza)+" por mes." : "⚠️ Falta "+fmtMoney(-alcanza)+" por mes. Probá bajar el aporte al viaje primero y mantené el extra de deudas y el fondo."}</p>
+    </div>
+
+    <details class="pl-step pl-fold"><summary>📌 El orden que te sugiero</summary>
+      <ol class="pl-steps">
+        <li>Separá un colchón chico del aguinaldo para imprevistos.</li>
+        <li>Pagá siempre <b>más que el mínimo</b>: el mínimo casi no baja la deuda.</li>
+        <li>Todo lo extra va a una sola tarjeta (la de más interés), y las demás en el mínimo.</li>
+        <li>Cuando cerrás una, esa plata (su mínimo) pasa a la siguiente, así acelerás sin esfuerzo.</li>
+        <li>No uses las tarjetas para gastos nuevos mientras estés saliendo, o la deuda no baja.</li>
+        <li>Con las tarjetas saldadas, subí el fondo de emergencia y el viaje con lo que se libera.</li>
+      </ol>
+      <p class="pl-note">Si tenés dudas con un banco o un refinanciamiento, consultalo con tu banco o un asesor: yo solo hago las cuentas con lo que cargaste.</p>
+    </details>`;
+}
+document.getElementById("planRoot").addEventListener("change", (e)=>{
+  const el = e.target.closest("[data-p]"); if(!el) return;
+  const p = planGet(), k = el.dataset.p, val = el.value;
+  const num = ()=> (val===""? 0 : Number(String(val).replace(",","."))||0);
+  if(k.startsWith("t:")){
+    const [, id, campo] = k.split(":"); const t = state.tarjetas.find(x=>x.id===id); if(!t) return;
+    if(campo==="saldo") t.saldoFinanciado = num();
+    else if(campo==="min") t.pagoMinimo = num();
+    else if(campo==="tasa"){ p.tasas[id] = val; t.tasa = val; }
+  }
+  else if(k.startsWith("v:")){ const c = k.slice(2); p.viaje[c] = c==="fecha" ? val : num(); }
+  else if(k==="fondo"){ state.config.fondoEmergencia = num(); }
+  else if(k==="gastosBase"||k==="aguinaldo"||k==="extra"||k==="emergAporte"||k==="pctEmerg"||k==="pctViaje"){ p[k] = num(); }
+  saveState(); renderPlan();
+});
+document.getElementById("planRoot").addEventListener("click", (e)=>{
+  const b = e.target.closest("[data-est],[data-mf]"); if(!b) return;
+  const p = planGet();
+  if(b.dataset.est) p.estrategia = b.dataset.est;
+  if(b.dataset.mf) p.mesesFondo = Number(b.dataset.mf);
+  saveState(); renderPlan();
+});
+
 /* ===================== INIT ===================== */
 document.getElementById("btnNuevoMov").onclick = ()=> openMovModal(null);
 document.getElementById("btnNuevoMes").onclick = crearNuevoMes;
@@ -3016,7 +3250,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-18.68";
+const APP_BUILD = "2026-12-18.69";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();
