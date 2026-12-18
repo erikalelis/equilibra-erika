@@ -856,7 +856,7 @@ tbody tr:hover{background:var(--petrol-100);}
 <script>
 /* ===================== ESTADO ===================== */
 const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
-const CAT_INGRESO = ["Sueldo","Horas extras","ANSES","Gift Card","Alimentos","Cuota escuela","Ayuda escolar","Reintegros","Transferencias recibidas","Otros ingresos"];
+const CAT_INGRESO = ["Sueldo","Horas extras","ANSES","Gift Card","Alimentos","Cuota escuela","Ayuda escolar","Reintegros","Transferencias recibidas","Préstamos","Otros ingresos"];
 const CAT_GASTO = ["Vivienda","Alimentación","Servicios","Educación","Mia","Salud","Tarjetas","Préstamos","Transferencias","Limpieza","Cuidado personal","Suscripciones","Transporte","Ropa","Regalos","Eventos","Ahorro","Otros"];
 const MEDIOS_PAGO = ["Débito","Efectivo","Tarjeta Visa","Mercado Pago","Transferencia","Otro"];
 // Subí este número cada vez que se actualizan los datos base (seedData). Si lo guardado en el navegador
@@ -898,6 +898,7 @@ function importeCuota(d, nro){
 // (todavía no empezó, ya terminó, o está inactivo).
 function cuotaEnMes(d, ym){
   if(d.estado==="Inactiva" || !d.anclaYM || !(Number(d.cuotasTotales)>0)) return null;
+  if(d.desdeYM && ym < d.desdeYM) return null;   // préstamo cargado a mitad de camino: no arma cuotas de meses anteriores
   const total = Number(d.cuotasTotales);
   const nro = nroCuota(d, ym);
   if(nro<1 || nro>total) return null;
@@ -1439,7 +1440,7 @@ function initPeriodSelectors(){
   const selMes = document.getElementById("selMes");
   const selAnio = document.getElementById("selAnio");
   selMes.innerHTML = MESES.map(m=>`<option value="${m}" ${m===currentMes?"selected":""}>${m}</option>`).join("");
-  const anios = [2025,2026,2027];
+  const anios = []; for(let a=2025; a<=Math.max(2027, new Date().getFullYear()+2); a++) anios.push(a);
   selAnio.innerHTML = anios.map(a=>`<option value="${a}" ${a===currentAnio?"selected":""}>${a}</option>`).join("");
   selMes.onchange = ()=>{ currentMes = selMes.value; state.config.mesActual=currentMes; saveState(); renderView(currentView); };
   selAnio.onchange = ()=>{ currentAnio = Number(selAnio.value); state.config.anioActual=currentAnio; saveState(); renderView(currentView); };
@@ -2200,6 +2201,28 @@ window.deleteMov = function(id){
   saveState(); renderView(currentView); toast("Movimiento eliminado."); if(window._alimAbierto) openAlimMes(window._alimAbierto.mes, window._alimAbierto.anio);
 };
 
+
+// Si cambiás el importe de un gasto o ingreso fijo (alquiler, cuota del colegio, etc.),
+// los meses que vienen y todavía están pendientes se actualizan solos. Lo ya pagado no se toca.
+function propagarImporteFijo(mov, descAntes, impAntes){
+  try{
+    if(mov.origenPrestamo || mov.origenTarjeta) return 0;
+    if(Number(mov.importe)===Number(impAntes) || !(Number(mov.importe)>0)) return 0;
+    const esFijo = mov.recurrente || (state.recurrentes||[]).some(r=>r.descripcion===descAntes);
+    if(!esFijo) return 0;
+    const ym = ymStr(mov.mesRef, mov.anio);
+    let n = 0;
+    state.movimientos.forEach(m=>{
+      if(m===mov || m.tipo!==mov.tipo || m.descripcion!==descAntes || m.origenPrestamo || m.origenTarjeta) return;
+      if(m.estado==="Pagado") return;
+      if(ymStr(m.mesRef, m.anio) <= ym) return;
+      m.importe = mov.importe; n++;
+    });
+    (state.recurrentes||[]).forEach(r=>{ if(r.descripcion===descAntes && mov.tipo==="Gasto") r.importe = mov.importe; });
+    if(n>0) setTimeout(()=>toast("También actualicé "+n+" mes"+(n===1?"":"es")+" que vienen."), 400);
+    return n;
+  }catch(e){ return 0; }
+}
 function openMovModal(mov){
   const isNew = !mov;
   mov = mov || {id:null, fecha:`${currentAnio}-${String(MESES.indexOf(currentMes)+1).padStart(2,'0')}-01`, mesRef:currentMes, anio:currentAnio, tipo:"Gasto", categoria:CAT_GASTO[0], subcategoria:"", descripcion:"", importe:"", medioPago:MEDIOS_PAGO[0], estado:"Pendiente", observaciones:"", recurrente:false};
@@ -2223,6 +2246,15 @@ function openMovModal(mov){
       <div class="form-field"><label>Estado</label><select id="f_estado"><option ${mov.estado==='Pendiente'?'selected':''}>Pendiente</option><option ${mov.estado==='Pagado'?'selected':''}>Pagado</option></select></div>
       <div class="form-field"><label>Recurrente</label><select id="f_recurrente"><option value="no" ${!mov.recurrente?'selected':''}>No</option><option value="si" ${mov.recurrente?'selected':''}>Sí</option></select></div>
       <div class="form-field full"><label>Observaciones</label><textarea id="f_observaciones">${mov.observaciones||''}</textarea></div>
+      <div class="form-field full" id="wrap_prest" style="display:none;border:1px dashed var(--border);border-radius:10px;padding:10px 12px">
+        <p style="font-size:12.5px;color:var(--text-muted);margin:0 0 8px 0" id="prest_nota"></p>
+        <div class="form-grid" style="margin:0">
+          <div class="form-field"><label>Cuotas en total</label><input type="number" min="1" id="f_pr_total" value="1"></div>
+          <div class="form-field" id="wrap_pr_nro"><label>¿Qué cuota es la de este mes?</label><input type="number" min="1" id="f_pr_nro" value="1"></div>
+          <div class="form-field" id="wrap_pr_valor" style="display:none"><label>Valor de cada cuota</label><input type="number" step="any" id="f_pr_valor" value=""></div>
+          <div class="form-field" id="wrap_pr_primera" style="display:none"><label>Primera cuota en</label><input type="month" id="f_pr_primera" value=""></div>
+        </div>
+      </div>
     </div>
     <div class="modal-actions">
       <button class="btn" onclick="closeModal()">Cancelar</button>
@@ -2240,7 +2272,22 @@ function openMovModal(mov){
       fillCategorias();
     };
   });
-  fillCategorias();
+  // Si es un préstamo nuevo, se muestra el bloque para registrarlo también en la pestaña Préstamos.
+  const eraPrestamo = !isNew && mov.categoria==="Préstamos";
+  function actualizarBloquePrestamo(){
+    const tipo = document.getElementById("f_tipo").value, cat = document.getElementById("f_categoria").value;
+    const mostrar = cat==="Préstamos" && !mov.origenPrestamo && !eraPrestamo;
+    const w = document.getElementById("wrap_prest"); w.style.display = mostrar ? "" : "none";
+    const ing = tipo==="Ingreso";
+    document.getElementById("wrap_pr_nro").style.display = ing ? "none" : "";
+    document.getElementById("wrap_pr_valor").style.display = ing ? "" : "none";
+    document.getElementById("wrap_pr_primera").style.display = ing ? "" : "none";
+    if(ing && !document.getElementById("f_pr_primera").value){ document.getElementById("f_pr_primera").value = ymAdd(ymStr(document.getElementById("f_mes").value, Number(document.getElementById("f_anio").value)||currentAnio), 1); }
+    document.getElementById("prest_nota").textContent = ing ? "Este ingreso es plata que te prestaron. Indicá las cuotas y se arma solo en la pestaña Préstamos, mes a mes." : "Se registra también en la pestaña Préstamos y la cuota pasa sola a los meses siguientes hasta que termina.";
+  }
+  document.getElementById("f_categoria").addEventListener("change", actualizarBloquePrestamo);
+  document.querySelectorAll(".tipo-btn").forEach(btn=>btn.addEventListener("click", ()=>setTimeout(actualizarBloquePrestamo,0)));
+  fillCategorias(); actualizarBloquePrestamo();
   document.getElementById("btnSaveMov").onclick = ()=>{
     const data = {
       fecha: document.getElementById("f_fecha").value,
@@ -2257,8 +2304,40 @@ function openMovModal(mov){
       observaciones: document.getElementById("f_observaciones").value,
     };
     if(!data.descripcion){ toast("Ingresá una descripción."); return; }
+    const wp = document.getElementById("wrap_prest");
+    let nuevaDeuda = null;
+    if(wp && wp.style.display!=="none" && data.categoria==="Préstamos"){
+      const total = Math.max(1, Math.floor(Number(document.getElementById("f_pr_total").value)||1));
+      const ymMov = ymStr(data.mesRef, data.anio);
+      const dia = Math.min(31, Math.max(1, parseInt((data.fecha||"").split("-")[2])||1));
+      if(data.tipo==="Gasto"){
+        const nro = Math.max(1, Math.floor(Number(document.getElementById("f_pr_nro").value)||1));
+        if(!(data.importe>0)){ toast("Ingresá el importe de la cuota."); return; }
+        nuevaDeuda = { id:crypto.randomUUID(), importesPorCuota:{}, nombre:data.descripcion, categoria:"Préstamos", entidad:"", medioPago:data.medioPago, moneda:"ARS",
+          montoOriginalMoneda:null, cotizacion:null, fechaCotizacion:"", cuotaMensual:data.importe, cuotasTotales:Math.max(total,nro), anclaYM:ymMov, desdeYM:ymMov, anclaNro:nro, dia, estado:"Activa", observaciones:data.observaciones||"", esEjemplo:false };
+      } else {
+        const valor = Number(document.getElementById("f_pr_valor").value)||0;
+        const prim = document.getElementById("f_pr_primera").value;
+        if(!(valor>0)){ toast("Ingresá el valor de cada cuota para armar el préstamo."); return; }
+        if(!/^\d{4}-\d{2}$/.test(prim||"")){ toast("Elegí en qué mes empieza la primera cuota."); return; }
+        nuevaDeuda = { id:crypto.randomUUID(), importesPorCuota:{}, nombre:data.descripcion, categoria:"Préstamos", entidad:"", medioPago:data.medioPago, moneda:"ARS",
+          montoOriginalMoneda:null, cotizacion:null, fechaCotizacion:"", cuotaMensual:valor, cuotasTotales:total, anclaYM:prim, anclaNro:1, dia, estado:"Activa", observaciones:data.observaciones||"", esEjemplo:false };
+      }
+    }
+    if(nuevaDeuda){
+      state.deudas = state.deudas || []; state.deudas.push(nuevaDeuda);
+      if(data.tipo==="Gasto"){
+        // este mismo movimiento pasa a ser la cuota del mes (así no se duplica)
+        const c = cuotaEnMes(nuevaDeuda, ymStr(data.mesRef, data.anio));
+        state.movimientos.push({id:crypto.randomUUID(), ...data, origenPrestamo:nuevaDeuda.id, cuotaNro:c?c.nro:nuevaDeuda.anclaNro, descripcion:c?descCuota(nuevaDeuda,c):data.descripcion, recurrente:false, fechaOk:true});
+      } else { state.movimientos.push({id:crypto.randomUUID(), ...data}); }
+      actualizarMovsPrestamos(); agregarMesActualSiCorresponde();
+      saveState(); closeModal(); renderView(currentView);
+      toast("Guardado. También quedó en la pestaña Préstamos.");
+      return;
+    }
     if(isNew){ state.movimientos.push({id:crypto.randomUUID(), ...data}); }
-    else { const impAntes = mov.importe; Object.assign(mov, data); mov.fechaOk=true; if((mov.origenPrestamo || mov.origenTarjeta) && Number(mov.importe)!==Number(impAntes)) mov.importeManual = true; }
+    else { const impAntes = mov.importe, descAntes = mov.descripcion; Object.assign(mov, data); mov.fechaOk=true; propagarImporteFijo(mov, descAntes, impAntes); if((mov.origenPrestamo || mov.origenTarjeta) && Number(mov.importe)!==Number(impAntes)) mov.importeManual = true; }
     if(!isNew && mov.tipo==="Gasto" && mov.recurrente && mov.fecha){ const dia=String(parseInt(mov.fecha.split("-")[2])); (state.recurrentes||[]).filter(r=>r.descripcion===mov.descripcion).forEach(r=>{ r.fechaHabitual=dia; r.vencimiento=dia; }); }
     saveState(); closeModal(); renderMovimientos(); if(currentView==="inicio") renderInicio();
     toast("Movimiento guardado.");
@@ -3014,11 +3093,31 @@ window.abrirCopias = function(){
   });
   openModal();
 };
+// Cuando empieza un mes nuevo (o un año nuevo), la app salta sola a ese mes y arma
+// los gastos fijos, las cuotas de préstamos y las tarjetas. No pisa nada de lo cargado a mano.
+function revisarCambioDeMes(){
+  try{
+    const hoy = ymDeHoy();
+    if(state.config.mesAutoYM === hoy) return false;
+    const s = ymSplit(hoy);
+    const cambio = (currentMes!==s.mes || currentAnio!==s.anio);
+    state.config.mesAutoYM = hoy;
+    currentMes = s.mes; currentAnio = s.anio; state.config.mesActual = s.mes; state.config.anioActual = s.anio;
+    sincronizarMes(s.mes, s.anio);
+    saveState();
+    if(typeof initPeriodSelectors==="function" && window.__appLista){ initPeriodSelectors(); renderView(currentView); if(cambio) toast("Empezó "+s.mes+" "+s.anio+": armé tus gastos fijos y cuotas del mes."); }
+    return true;
+  }catch(e){ return false; }
+}
+revisarCambioDeMes();
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) revisarCambioDeMes(); });
+setInterval(revisarCambioDeMes, 60000);
 renderMenu();
 renderBottomNav();
 initPeriodSelectors();
 populateCategoryFilter();
 renderView("inicio");
+window.__appLista = true;
 
 if("serviceWorker" in navigator){ window.addEventListener("load", ()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}); }); }
 </script>
