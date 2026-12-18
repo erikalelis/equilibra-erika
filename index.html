@@ -2149,11 +2149,11 @@ function renderMovimientos(){
     const hoyD=new Date(), esActual=(currentMes===MESES[hoyD.getMonth()]&&currentAnio===hoyD.getFullYear());
     const pagHasta=(mes,anio,dia)=>movsDelMes(mes,anio).filter(m=>m.tipo==="Gasto"&&m.estado==="Pagado"&&(!dia||parseInt((m.fecha||"").split("-")[2])<=dia)).reduce((a,m)=>a+Number(m.importe||0),0);
     let a=now.gastos, b=prev.gastos, etiqueta="";
-    if(esActual){ const dia=hoyD.getDate(); a=pagHasta(currentMes,currentAnio,dia); b=pagHasta(prev.mes,prev.anio,dia); etiqueta=` al día ${dia}`; }
+    if(esActual){ const dia=hoyD.getDate(); a=pagHasta(currentMes,currentAnio,dia); b=pagHasta(datos[0].mes,datos[0].anio,dia); etiqueta=` al día ${dia}`; }
     if(!b && esActual){
       // Noviembre no tiene gastos marcados como Pagado hasta ese día: probar sin mirar el estado, y si no, contra el total del mes.
       const dia=hoyD.getDate();
-      const porFecha=movsDelMes(prev.mes,prev.anio).filter(m=>m.tipo==="Gasto"&&parseInt((m.fecha||"").split("-")[2])<=dia).reduce((x,m)=>x+Number(m.importe||0),0);
+      const porFecha=movsDelMes(datos[0].mes,datos[0].anio).filter(m=>m.tipo==="Gasto"&&parseInt((m.fecha||"").split("-")[2])<=dia).reduce((x,m)=>x+Number(m.importe||0),0);
       if(porFecha>0){ b=porFecha; etiqueta=` al día ${dia}`; }
     }
     if(!b){
@@ -3265,7 +3265,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-18.70";
+const APP_BUILD = "2026-12-18.71";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();
