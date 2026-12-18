@@ -777,8 +777,6 @@ tbody tr:hover{background:var(--petrol-100);}
         <div id="mesAMes">
                     <div class="mm-card" id="mmComp"></div>
           <div class="mm-card"><div class="mm-tit">En qué gastaste más</div><div id="mmCats"></div></div>
-          <div class="mm-card" id="mmCuota"></div>
-          <div class="mm-card" id="mmAlim"></div>
         </div>
         <div class="mov-list" id="movList" style="display:none"></div>
         <div class="empty-state" id="movEmpty" style="display:none">No hay movimientos cargados uno por uno para este mes. Si en Inicio ves un total, es el resumen histórico — usá «Nuevo movimiento» para empezar a cargar el detalle.</div>
@@ -858,6 +856,8 @@ tbody tr:hover{background:var(--petrol-100);}
 
       <!-- CENTRO MIA -->
       <section class="view" id="view-centro-mia">
+        <div class="mm-card" id="mmCuota"></div>
+        <div class="mm-card" id="mmAlim"></div>
         <div class="kpi-grid" id="miaKpi" style="grid-template-columns:repeat(3,1fr)"></div>
         <h3 class="section-title">Por rubro</h3>
         <div id="miaIndicGrid" style="display:block"></div>
@@ -2136,7 +2136,7 @@ function renderMovimientos(){
       return `<div class="mov-row" onclick="openMovActions('${m.id}')"><div class="mov-ico ${ing?'in':'out'}">${CAT_ICO[m.categoria]||(ing?"💰":"🧾")}</div><div class="mov-mid"><div class="mov-t">${m.descripcion}</div><div class="mov-s">${m.categoria||""} · ${f}</div></div><div class="mov-amt ${ing?'pos':'neg'}">${ing?"+":"−"}${fmtMoney(m.importe)}</div></div>`;}).join("")}</div>` : `<div class="empty-state">No encontré nada con «${q}».</div>`;
     return;
   }
-  res.innerHTML=""; mm.style.display="block"; renderAlimentos(); renderCuotaEscuela();
+  res.innerHTML=""; mm.style.display="block";
   const meses=[]; let cur={mes:currentMes,anio:currentAnio};
   for(let i=0;i<2;i++){ meses.unshift(cur); cur=mesAnterior(cur.mes,cur.anio); }
   const datos=meses.map(x=>({...x,t:totalesDelMes(x.mes,x.anio)}));
@@ -2885,6 +2885,7 @@ function openDeudaModal(d){
 
 /* ===================== CENTRO MIA ===================== */
 function renderCentroMia(){
+  renderCuotaEscuela(); renderAlimentos();
   const movs = movsDelMes(currentMes, currentAnio).filter(m => m.tipo==="Gasto" && (m.categoria==="Mia" || m.categoria==="Educación" || /ni[ñn]era/i.test(m.descripcion||"") || (m.origenPrestamo && /\bmia\b/i.test(m.descripcion||""))));
   const prev = mesAnterior(currentMes, currentAnio);
   const movsPrev = movsDelMes(prev.mes, prev.anio).filter(m => m.tipo==="Gasto" && (m.categoria==="Mia" || m.categoria==="Educación" || /ni[ñn]era/i.test(m.descripcion||"") || (m.origenPrestamo && /\bmia\b/i.test(m.descripcion||""))));
@@ -3084,7 +3085,7 @@ function renderPlan(){
   const quedan = sim ? cards.filter(c=>c.saldo>0).map(c=>`<div class="pl-line"><span>${c.nombre}: te queda debiendo</span><b>${fmtMoney(sim.quedan0[c.id])}</b></div>`).join("") : "";
 
   root.innerHTML = `
-    <p class="pl-help" style="margin-top:0">Guía de cuentas con tus números, no es asesoramiento financiero.</p>
+    <p class="pl-help" style="margin-top:0">Completá cada número y tocá <b>“Listo, calcular”</b> (o cerrá el teclado): el plan se actualiza solo. No es asesoramiento financiero.</p>
 
     <div class="pl-step"><h3><i>1</i>Mi aguinaldo</h3>
             <div class="pl-row">${planInp("Aguinaldo (neto)","aguinaldo", agui)}</div>
@@ -3097,6 +3098,7 @@ function renderPlan(){
         <div class="pl-chip">Viaje<b>${fmtMoney(mV)}</b></div>
         <div class="pl-chip">Tarjetas<b>${fmtMoney(mD)}</b></div>
       </div>
+      <button class="btn btn-primary" style="width:100%;margin-top:8px" onclick="document.activeElement&&document.activeElement.blur();window.scrollBy({top:0})">✔ Listo, calcular</button>
     </div>
 
     <div class="pl-step"><h3><i>2</i>Mis tarjetas</h3>
@@ -3112,6 +3114,7 @@ function renderPlan(){
     <div class="pl-step"><h3><i>3</i>Extra por mes para deudas</h3>
       <p class="pl-help">Además de los mínimos. ${libre>0 ? `Este mes te queda libre <b>${fmtMoney(libre)}</b>.` : `Este mes no queda margen libre: empezá con lo que puedas.`}</p>
       <div class="pl-row">${planInp("Extra mensual","extra", extra)}<div></div></div>
+      <button class="btn btn-primary" style="width:100%;margin-top:8px" onclick="document.activeElement&&document.activeElement.blur();window.scrollBy({top:0})">✔ Listo, calcular</button>
     </div>
 
     ${hayDeuda ? `<div class="pl-result"><h4>🧭 Tu plan para salir de las tarjetas</h4>
@@ -3265,7 +3268,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-18.71";
+const APP_BUILD = "2026-12-18.72";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();
