@@ -2997,7 +2997,7 @@ function planTarjetas(){
   const p = planGet();
   return state.tarjetas.filter(t=>t.estado!=="Inactiva").map(t=>{
     const saldo = Number(t.saldoFinanciado)>0 ? Number(t.saldoFinanciado) : (Number(t.consumo)||0);
-    const tasaTxt = p.tasas[t.id]!==undefined ? p.tasas[t.id] : String(t.tasa||"").replace(",",".").replace(/[^0-9.]/g,"");
+    const tasaTxt = String(t.tasa||"").replace(",",".").replace(/[^0-9.]/g,"");
     return { id:t.id, nombre:t.nombre||"Tarjeta", saldo, min:Number(t.pagoMinimo)||0, tasaTxt, r:(Number(tasaTxt)||0)/100 };
   });
 }
@@ -3170,7 +3170,7 @@ document.getElementById("planRoot").addEventListener("change", (e)=>{
     const [, id, campo] = k.split(":"); const t = state.tarjetas.find(x=>x.id===id); if(!t) return;
     if(campo==="saldo") t.saldoFinanciado = num();
     else if(campo==="min") t.pagoMinimo = num();
-    else if(campo==="tasa"){ p.tasas[id] = val; t.tasa = val; }
+    else if(campo==="tasa"){ t.tasa = val; }
   }
   else if(k.startsWith("v:")){ const c = k.slice(2); p.viaje[c] = c==="fecha" ? val : num(); }
   else if(k==="fondo"){ state.config.fondoEmergencia = num(); }
@@ -3268,7 +3268,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-18.72";
+const APP_BUILD = "2026-12-18.73";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();
