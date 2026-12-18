@@ -286,7 +286,7 @@ main.content{padding:18px 16px calc(96px + env(safe-area-inset-bottom,0px)) 16px
 .cu-lbl{font-size:13.5px;color:var(--text-muted);margin:10px 0 4px}
 .cu-msg{white-space:pre-wrap;background:#E7F5EC;border:1px solid #BFE3CC;border-radius:14px 14px 14px 4px;padding:12px 14px;font-size:15.5px;line-height:1.45}
 .al-tot{font-size:15.5px;margin-bottom:10px}
-.al-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 4px;border-top:1px solid var(--border);cursor:pointer}
+.al-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 2px;border-top:1px solid var(--border);cursor:pointer}
 .al-m{font-size:16.5px;font-weight:600}.al-d{font-size:13.5px;color:var(--text-muted);margin-top:2px}
 .al-chip{font-size:14.5px;font-weight:700;padding:6px 12px;border-radius:999px;white-space:nowrap}
 .al-chip.ok{background:#E6F4EE;color:#2E8F6B}.al-chip.wait{background:#FBF1D9;color:#B8841A}.al-chip.none{background:#eef2f3;color:var(--text-muted)}
@@ -666,6 +666,21 @@ tbody tr:hover{background:var(--petrol-100);}
 .pl-steps{margin:6px 0 0;padding-left:18px;font-size:12.5px;line-height:1.45}.pl-fold summary{cursor:pointer;font-weight:700;font-size:14px}
 .pl-note{font-size:11px;color:var(--text-muted);margin-top:10px}
 .pl-range{width:100%}
+
+#view-centro-mia .mm-card{padding:12px 14px;margin-bottom:10px;border-radius:16px}
+#view-centro-mia .mm-tit{font-size:15px;margin-bottom:4px}
+#view-centro-mia .al-m{font-size:14px}#view-centro-mia .al-d{font-size:12px}
+.mia-mas summary{cursor:pointer;font-size:13px;font-weight:700;padding:8px 2px;color:var(--petrol-600)}
+.mia-btn{width:100%;margin-top:8px;padding:9px!important;font-size:14px!important}
+#view-centro-mia #miaKpi{grid-template-columns:repeat(3,1fr)!important;gap:8px;margin-bottom:10px}
+#view-centro-mia #miaKpi .kpi-card{padding:9px 10px;border-radius:14px}
+#view-centro-mia #miaKpi .kpi-label{font-size:10.5px;line-height:1.2}
+#view-centro-mia #miaKpi .kpi-value{font-size:16px;margin-top:2px}
+#view-centro-mia #miaKpi .kpi-delta{font-size:10.5px}
+#view-centro-mia .section-title{font-size:15px;margin:10px 0 6px}
+#view-centro-mia .mia-lista{gap:6px}
+#view-centro-mia .mia-row{padding:8px 10px;border-radius:12px}
+.mia-det>summary{cursor:pointer;font-size:15px;font-weight:700;padding:6px 0;font-family:var(--font-display,inherit)}
 </style>
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png" type="image/png"><link rel="apple-touch-icon" href="icon-192.png"></head>
 <body data-view="inicio" data-theme="light">
@@ -859,8 +874,8 @@ tbody tr:hover{background:var(--petrol-100);}
         <div class="mm-card" id="mmCuota"></div>
         <div class="mm-card" id="mmAlim"></div>
         <div class="kpi-grid" id="miaKpi" style="grid-template-columns:repeat(3,1fr)"></div>
-        <h3 class="section-title">Por rubro</h3>
-        <div id="miaIndicGrid" style="display:block"></div>
+        <details class="mia-det"><summary>Por rubro</summary>
+        <div id="miaIndicGrid" style="display:block"></div></details>
         <h3 class="section-title">Detalle del mes</h3>
         <div id="miaLista" class="mia-lista"></div>
         <div class="empty-state" id="miaEmpty" style="display:none">No hay gastos de Mia cargados para este mes.</div>
@@ -1934,9 +1949,13 @@ function renderAlimentos(){
   const pag=state.movimientos.filter(m=>m.tipo==="Ingreso"&&m.categoria==="Alimentos"&&m.estado==="Pagado"&&m.anio===currentAnio).sort((a,b)=>(b.fecha||"")<(a.fecha||"")?-1:1);
   let html=`<div class="mm-tit">🧸 Alimentos (pensión)</div>`;
   if(!pag.length) html+=`<p class="mm-p" style="margin-bottom:12px">Todavía no hay pagos registrados en ${currentAnio}. Cuando te paguen, tocá el botón y cargás el día y el valor.</p>`;
-  else html+=pag.map(m=>{ const f=(m.fecha||"").split("-").reverse().slice(0,2).join("/");
-    return `<div class="al-row" onclick="openAlimMes('${m.mesRef}',${m.anio})"><div><div class="al-m">${m.mesRef}</div><div class="al-d">${f}${m.observaciones?" · "+m.observaciones:""}</div></div><span class="al-chip ok">✓ ${fmtMoney(m.importe)}</span></div>`; }).join("");
-  html+=`<button class="btn btn-primary" style="width:100%;margin-top:12px" onclick="openAlimPago()">+ Registrar pago recibido</button>`;
+  else {
+    const fila=m=>{ const f=(m.fecha||"").split("-").reverse().slice(0,2).join("/");
+      return `<div class="al-row" onclick="openAlimMes('${m.mesRef}',${m.anio})"><div><div class="al-m">${m.mesRef} <span class="al-d">· ${f}${m.observaciones?" · "+m.observaciones:""}</span></div></div><span class="al-chip ok">✓ ${fmtMoney(m.importe)}</span></div>`; };
+    html+=pag.slice(0,2).map(fila).join("");
+    if(pag.length>2) html+=`<details class="mia-mas"><summary>Ver ${pag.length-2} anteriores</summary>${pag.slice(2).map(fila).join("")}</details>`;
+  }
+  html+=`<button class="btn btn-primary mia-btn" onclick="openAlimPago()">+ Registrar pago recibido</button>`;
   el.innerHTML=html;
 }
 /* ===== Cuota de la escuela: PDF → total y 50% → WhatsApp ===== */
@@ -2089,8 +2108,10 @@ function renderCuotaEscuela(){
   const ms=state.movimientos.filter(m=>m.tipo==="Ingreso"&&m.categoria==="Cuota escuela"&&m.anio===currentAnio).sort((a,b)=>(b.fecha||"")<(a.fecha||"")?-1:1);
   let html=`<div class="mm-tit">🎓 Cuota de la escuela</div>`;
   if(!ms.length) html+=`<p class="mm-p" style="margin-bottom:12px">Subí el PDF de la cuota: la app lee el total, calcula la mitad que te tiene que pagar y te deja el mensaje listo para WhatsApp.</p>`;
-  else html+=``+ms.map(m=>`<div class="al-row" onclick="openCuotaFila('${m.id}')"><div><div class="al-m">${m.mesRef}</div><div class="al-d">${m.estado==="Pagado"?"Pagó el "+(m.fecha||"").split("-").reverse().slice(0,2).join("/")+" · ":""}${m.observaciones||""}</div></div><span class="al-chip ${m.estado==="Pagado"?"ok":(m.enviadaEl&&-difDias(m.enviadaEl)>=avCfg().rojoDias?"late":"wait")}">${m.estado==="Pagado"?"✓ ":"Por cobrar "}${fmtMoney(m.importe)}</span></div>`).join("");
-  html+=`<button class="btn btn-primary" style="width:100%;margin-top:12px" onclick="openCuotaWA()">📄 Subir cuota y pedir por WhatsApp</button><button class="btn" style="width:100%;margin-top:8px" onclick="openCuotaPagada()">+ Cargar un mes que ya pagó</button>`;
+  else { const fila=m=>`<div class="al-row" onclick="openCuotaFila('${m.id}')"><div><div class="al-m">${m.mesRef}</div><div class="al-d">${m.estado==="Pagado"?"Pagó el "+(m.fecha||"").split("-").reverse().slice(0,2).join("/")+" · ":""}${m.observaciones||""}</div></div><span class="al-chip ${m.estado==="Pagado"?"ok":(m.enviadaEl&&-difDias(m.enviadaEl)>=avCfg().rojoDias?"late":"wait")}">${m.estado==="Pagado"?"✓ ":"Por cobrar "}${fmtMoney(m.importe)}</span></div>`;
+    html+=ms.slice(0,2).map(fila).join("");
+    if(ms.length>2) html+=`<details class="mia-mas"><summary>Ver ${ms.length-2} anteriores</summary>${ms.slice(2).map(fila).join("")}</details>`; }
+  html+=`<div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary" style="flex:2;padding:9px;font-size:13.5px" onclick="openCuotaWA()">📄 Subir cuota y pedir por WhatsApp</button><button class="btn" style="flex:1;padding:9px;font-size:13.5px" onclick="openCuotaPagada()">+ Mes pagado</button></div>`;
   el.innerHTML=html;
 }
 window.openAlimMes=function(mes,anio){
@@ -3268,7 +3289,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-18.73";
+const APP_BUILD = "2026-12-18.74";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();
