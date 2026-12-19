@@ -3135,7 +3135,7 @@ function planDeudaTotal(){
 }
 const PLAN_PASOS = [
   "Lo que consumo con tarjeta lo pago completo cada mes. Lo de todos los días (delivery, súper, transporte) lo paso a débito o transferencia.",
-  "Del aguinaldo: un 15% queda como fondo de emergencia y el resto va a la tarjeta que más interés cobra.",
+  "Cuando cobres aguinaldo (diciembre y junio): un 15% queda como fondo de emergencia y el resto va a la tarjeta que más interés cobra.",
   "Cada mes pago una cifra fija extra a esa tarjeta, además de las cuotas de los préstamos. Cuando la cancelo, esa plata pasa a la siguiente."
 ];
 function renderPlan(){
@@ -3143,8 +3143,10 @@ function renderPlan(){
   const cards = planTarjetas();
   const tot = totalesDelMes(currentMes, currentAnio);
   const libre = tot.resultado;
-  const agui = Number(p.aguinaldo)||0;
-  const pE = Math.min(80, Math.max(0, Number(p.pctEmerg)||0)), pV = 0;
+  const aguiMes = (currentMes==="Diciembre" || currentMes==="Junio");
+  const agui = aguiMes ? (Number(p.aguinaldo)||0) : 0;
+  const aguiRec = aguiMes ? state.movimientos.filter(x=>x.tipo==="Ingreso" && x.mesRef===currentMes && x.anio===currentAnio && /aguinaldo/i.test(x.descripcion||"") && !/aliment/i.test((x.descripcion||"")+" "+(x.categoria||""))).reduce((a,x)=>a+(Number(x.importe)||0),0) : 0;
+  const pE = aguiMes ? Math.min(80, Math.max(0, Number(p.pctEmerg)||0)) : 0, pV = 0;
   const mE = Math.round(agui*pE/100), mV = Math.round(agui*pV/100), mD = Math.max(0, agui - mE - mV);
   const extra = Number(p.extra)||0;
   const hayDeuda = cards.some(c=>c.saldo>0);
@@ -3202,7 +3204,8 @@ function renderPlan(){
   root.innerHTML = topHTML + `
     <p class="pl-help" style="margin-top:0">Completá cada número y tocá <b>“Listo, calcular”</b> (o cerrá el teclado): el plan se actualiza solo. No es asesoramiento financiero.</p>
 
-    <div class="pl-step"><h3><i>1</i>Mi aguinaldo</h3>
+${aguiMes ? `    <div class="pl-step"><h3><i>1</i>Mi aguinaldo</h3>
+      ${aguiRec>0 ? `<p class="pl-help">Este mes cobraste <b>${fmtMoney(aguiRec)}</b> de aguinaldo. Si ya lo repartiste, dejá el campo de abajo en 0 para no contarlo dos veces.</p>` : ""}
             <div class="pl-row">${planInp("Aguinaldo (neto)","aguinaldo", agui)}</div>
       <label class="pl-help" style="display:block;margin:4px 0 0">Fondo de emergencia: <b>${pE}%</b></label>
       <input class="pl-range" type="range" min="0" max="60" step="5" value="${pE}" data-p="pctEmerg">
@@ -3211,9 +3214,9 @@ function renderPlan(){
         <div class="pl-chip">Tarjetas<b>${fmtMoney(mD)}</b></div>
       </div>
       <button class="btn btn-primary" style="width:100%;margin-top:8px" onclick="document.activeElement&&document.activeElement.blur();window.scrollBy({top:0})">✔ Listo, calcular</button>
-    </div>
+    </div>` : ""}
 
-    <div class="pl-step"><h3><i>2</i>Mis tarjetas</h3>
+    <div class="pl-step"><h3><i>${2-(aguiMes?0:1)}</i>Mis tarjetas</h3>
       <p class="pl-help">Total que debés en cada una (consumos, cuotas y financiado). El interés mensual está en tu resumen.</p>
       ${cardsHTML}
       ${sinTasa ? `<p class="pl-note">⚠️ Falta el interés de alguna tarjeta: sin eso no puedo calcular cuánto te cuesta pagar solo el mínimo.</p>` : ""}
@@ -3223,7 +3226,7 @@ function renderPlan(){
       </div>
     </div>
 
-    <div class="pl-step"><h3><i>3</i>Extra por mes para deudas</h3>
+    <div class="pl-step"><h3><i>${3-(aguiMes?0:1)}</i>Extra por mes para deudas</h3>
       <p class="pl-help">Además de los mínimos. ${libre>0 ? `Este mes te queda libre <b>${fmtMoney(libre)}</b>.` : `Este mes no queda margen libre: empezá con lo que puedas.`}</p>
       <div class="pl-row">${planInp("Extra mensual","extra", extra)}<div></div></div>
       <button class="btn btn-primary" style="width:100%;margin-top:8px" onclick="document.activeElement&&document.activeElement.blur();window.scrollBy({top:0})">✔ Listo, calcular</button>
@@ -3239,12 +3242,12 @@ function renderPlan(){
       ${!sim.noTermina && !simOtra.noTermina && Math.abs(simOtra.interes-sim.interes)>1 ? `<p class="pl-note">Si empezaras por ${p.estrategia==="tasa"?"la más chica":"la de más interés"}: ${planMesesATexto(simOtra.meses)} y ${fmtMoney(simOtra.interes)} de interés.</p>`:""}
     </div>` : ""}
 
-    <div class="pl-step"><h3><i>4</i>Mi fondo de emergencia (ahorro)</h3>
+    <div class="pl-step"><h3><i>${4-(aguiMes?0:1)}</i>Mi fondo de emergencia (ahorro)</h3>
             <div class="pl-seg" style="grid-template-columns:repeat(3,1fr)">${[3,4,6].map(n=>`<button data-mf="${n}" class="${(Number(p.mesesFondo)||3)===n?"on":""}">${n} meses</button>`).join("")}</div>
       <div class="pl-row three">${planInp("Gastos/mes","gastosBase", gastosBase)}${planInp("Ya tengo","fondo", fondoAct)}${planInp("Guardo/mes","emergAporte", aporteF)}</div>
       <div class="pl-line"><span>Meta (${Number(p.mesesFondo)||3} meses de gastos)</span><b>${fmtMoney(metaFondo)}</b></div>
       <div class="pl-bar"><i style="width:${metaFondo>0?Math.min(100,fondoFinal/metaFondo*100):0}%"></i></div>
-      <div class="pl-line"><span>Con el aguinaldo · te falta</span><b>${fmtMoney(fondoFinal)} · ${fmtMoney(faltaFondo)}${mesesFondo?" ("+planMesesATexto(mesesFondo)+")":""}</b></div>
+      <div class="pl-line"><span>${aguiMes?"Con el aguinaldo · ":""}te falta</span><b>${fmtMoney(fondoFinal)} · ${fmtMoney(faltaFondo)}${mesesFondo?" ("+planMesesATexto(mesesFondo)+")":""}</b></div>
     </div>
 
     <div class="pl-result"><h4>📅 Tu mes con este plan</h4>
@@ -3521,7 +3524,7 @@ function impAplicar(){
     P.syncIng.forEach(it=>{
       const {mes,anio} = ymSplit(it.ym), dia = Math.min(diasDelMes(it.ym), Math.max(1, Number(it.dia)||1)), fecha = it.ym+"-"+pad2(dia);
       let m = state.movimientos.find(x=>x.tipo==="Ingreso" && x.mesRef===mes && x.anio===anio && (it.porDesc ? impNorm(x.descripcion).includes(impNorm(it.porDesc)) : x.categoria===it.categoria));
-      if(m){ m.importe = Math.round(it.importe); if(it.estado) m.estado = it.estado; if(it.estado==="Pagado" && !m.fecha) m.fecha = fecha; }
+      if(m){ m.importe = Math.round(it.importe); if(it.porDesc){ if(it.descripcion) m.descripcion = it.descripcion; if(it.categoria && CAT_INGRESO.includes(it.categoria)) m.categoria = it.categoria; } if(it.estado) m.estado = it.estado; if(it.estado==="Pagado" && !m.fecha) m.fecha = fecha; }
       else state.movimientos.push({id:crypto.randomUUID(), fecha, mesRef:mes, anio, tipo:"Ingreso", categoria:it.categoria, subcategoria:"", descripcion:it.descripcion, importe:Math.round(it.importe), medioPago:"Transferencia", estado:it.estado||"Pendiente", observaciones:"", recurrente:false});
       nIng++;
     });
@@ -3572,6 +3575,7 @@ function impAplicar(){
   if(P.plan && P.plan.mes){ const pl=planGet(); pl.mes = P.plan.mes; if(P.plan.sobre>0 && !(Number(pl.sobre)>0)) pl.sobre = Number(P.plan.sobre); }
   if(P.fondo>0){ state.config.fondoEmergencia = Math.round(P.fondo); }
   if(P.plan && P.plan.aguinaldo>0){ const pl=planGet(); if(!(Number(pl.aguinaldo)>0)) pl.aguinaldo = Number(P.plan.aguinaldo); }
+  if(P.plan && P.plan.forzar){ const pl=planGet(); ['aguinaldo','pctEmerg'].forEach(k=>{ if(P.plan.forzar[k]!==undefined) pl[k] = Number(P.plan.forzar[k])||0; }); }
   if(nP){ try{ actualizarMovsPrestamos(); agregarMesActualSiCorresponde(); }catch(e){} }
   saveState();
   impProp = null; impArchivos = []; impEstado = `Listo ✔ Cargué ${nT} tarjeta(s), ${nP} préstamo(s) y ${nM} movimiento(s).`;
@@ -3699,7 +3703,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-19.84";
+const APP_BUILD = "2026-12-19.85";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();
