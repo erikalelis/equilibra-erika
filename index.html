@@ -1428,7 +1428,7 @@ function renderBottomNav(){
 }
 function openMasSheet(){
   const secc = {
-    plan:["Mi plan","Aguinaldo, salir de deudas, fondo de emergencia y viaje."],
+    plan:["Mi plan","Aguinaldo, salir de deudas y fondo de emergencia."],
     importar:["Importar archivos","Subí un print, PDF o Excel y se actualiza todo."],
     "centro-mia":["Centro Mia","Todo lo que se gasta en Mia, en un solo lugar."]
   };
@@ -1480,7 +1480,7 @@ function subtitleFor(id){
     recurrentes:"Gastos que se repiten cada mes",
     tarjetas:"Tarjetas, cuotas y simulador",
     deudas:"Tus cuotas mes a mes",
-    plan:"Aguinaldo, tarjetas, fondo de emergencia y viaje",
+    plan:"Aguinaldo, tarjetas y fondo de emergencia",
     importar:"Subí un print, PDF o Excel y se actualiza todo",
     "centro-mia":"Todo lo que se gasta en Mia, en un solo lugar",
   }[id] || "";
@@ -3072,6 +3072,25 @@ function planGastoPromedio(){
 function planInp(label, key, val, extra){
   return `<div class="form-field" style="margin:0"><label>${label}</label><input type="number" inputmode="decimal" step="any" data-p="${key}" value="${val===0||val==null?'':val}" ${extra||''}></div>`;
 }
+
+/* ---- Mi plan: deuda total, 3 pasos y educación financiera ---- */
+function planDeudaTotal(){
+  const tarj = (state.tarjetas||[]).filter(t=>t.estado!=="Inactiva").reduce((a,t)=>a+(Number(t.saldoFinanciado)>0?Number(t.saldoFinanciado):(Number(t.consumo)||0)),0);
+  let prest = 0; const hoy = ymDeHoy();
+  (state.deudas||[]).filter(d=>d.estado!=="Inactiva").forEach(d=>{
+    for(let i=0;i<48;i++){
+      const ym = ymAdd(hoy,i), c = cuotaEnMes(d,ym); if(!c) continue;
+      if(i===0){ const m = movDeCuota(state,d,ym); if(m && m.estado==="Pagado") continue; }
+      prest += c.importe;
+    }
+  });
+  return { tarj, prest, total: tarj+prest };
+}
+const PLAN_PASOS = [
+  "Lo que consumo con tarjeta lo pago completo cada mes. Lo de todos los días (delivery, súper, transporte) lo paso a débito o transferencia.",
+  "Del aguinaldo: un 15% queda como fondo de emergencia y el resto va a la tarjeta que más interés cobra.",
+  "Cada mes pago una cifra fija extra a esa tarjeta, además de las cuotas de los préstamos. Cuando la cancelo, esa plata pasa a la siguiente."
+];
 function renderPlan(){
   const p = planGet(), root = document.getElementById("planRoot");
   const cards = planTarjetas();
@@ -3116,7 +3135,24 @@ function renderPlan(){
   const orden = sim ? Object.keys(sim.pagos0).map(id=>{ const c = cards.find(x=>x.id===id); return `<div class="pl-line"><span>Pagá a <b>${c.nombre}</b></span><b>${fmtMoney(sim.pagos0[id])}</b></div>`; }).join("") : "";
   const quedan = sim ? cards.filter(c=>c.saldo>0).map(c=>`<div class="pl-line"><span>${c.nombre}: te queda debiendo</span><b>${fmtMoney(sim.quedan0[c.id])}</b></div>`).join("") : "";
 
-  root.innerHTML = `
+
+  const dt = planDeudaTotal();
+  if(!(Number(p.deudaInicial)>0) && dt.total>0){ p.deudaInicial = Math.round(dt.total); p.deudaInicialFecha = hoyISO(); saveState(); }
+  const baseD = Number(p.deudaInicial)||dt.total, bajo = baseD - dt.total, pctB = baseD>0 ? Math.max(0,Math.min(100,bajo/baseD*100)) : 0;
+  p.pasos = p.pasos || {};
+  const hechos = PLAN_PASOS.filter((_,i)=>p.pasos[i]).length;
+  const topHTML = `
+    <div class="pl-step"><h3>🎯 Tu deuda hoy</h3>
+      <div style="font-size:30px;font-weight:800;margin:2px 0">${fmtMoney(dt.total)}</div>
+      <div class="pl-bar"><i style="width:${pctB}%"></i></div>
+      <p class="pl-help" style="margin:4px 0 8px">${baseD>0&&p.deudaInicialFecha?`Empezaste en <b>${fmtMoney(baseD)}</b> (${impEsc(p.deudaInicialFecha.split("-").reverse().join("/"))}). ${bajo>0?`Ya bajaste <b class="pl-good">${fmtMoney(bajo)}</b>. 💪`:`Todavía no bajó: lo vas a ver apenas empieces a pagar de más.`}`:""}</p>
+      <div class="pl-line"><span>Tarjetas</span><b>${fmtMoney(dt.tarj)}</b></div>
+      <div class="pl-line"><span>Cuotas de préstamos que faltan</span><b>${fmtMoney(dt.prest)}</b></div>
+    </div>
+    <div class="pl-step"><h3>✅ Tu plan en 3 pasos <small style="font-weight:500;opacity:.7">(${hechos}/3)</small></h3>
+      ${PLAN_PASOS.map((t,i)=>`<label class="imp-ck"><input type="checkbox" data-paso="${i}" ${p.pasos[i]?"checked":""}> <span>${t}</span></label>`).join("")}
+    </div>`;
+  root.innerHTML = topHTML + `
     <p class="pl-help" style="margin-top:0">Completá cada número y tocá <b>“Listo, calcular”</b> (o cerrá el teclado): el plan se actualiza solo. No es asesoramiento financiero.</p>
 
     <div class="pl-step"><h3><i>1</i>Mi aguinaldo</h3>
@@ -3184,6 +3220,8 @@ function renderPlan(){
     </details>`;
 }
 document.getElementById("planRoot").addEventListener("change", (e)=>{
+  const pc = e.target.closest("[data-paso]");
+  if(pc){ const pl=planGet(); pl.pasos=pl.pasos||{}; pl.pasos[pc.dataset.paso]=pc.checked; saveState(); renderPlan(); return; }
   const el = e.target.closest("[data-p]"); if(!el) return;
   const p = planGet(), k = el.dataset.p, val = el.value;
   const num = ()=> (val===""? 0 : Number(String(val).replace(",","."))||0);
@@ -3565,7 +3603,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-19.79";
+const APP_BUILD = "2026-12-19.80";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();
