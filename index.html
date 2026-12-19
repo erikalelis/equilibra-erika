@@ -3288,7 +3288,7 @@ function renderImpResultado(){
       ${t.pagado>0?`<label class="imp-ck"><input type="checkbox" data-imp="t:${i}:usaPago" ${t.usaPago?"checked":""}> Pagaste: <b>${$(t.pagado)}</b>${t.fecha_pago?" el "+impEsc(t.fecha_pago.split("-").reverse().join("/")):""}</label>`:""}
     </div>`).join("")+`</div>`;
   if(P.prestamos.length) h += `<div class="pl-step"><h3>🏦 Préstamos</h3>`+P.prestamos.map((p,i)=>`<label class="imp-row"><input type="checkbox" data-imp="p:${i}:ok" ${p.ok?"checked":""}>
-      <span><b>${impEsc(p.nombre)}</b>${p.entidad?" · "+impEsc(p.entidad):""}<br>Cuota <b>${$(p.cuota_mensual)}</b>${p.cuotas_totales?" · "+(p.cuota_actual?"cuota "+p.cuota_actual+" de "+p.cuotas_totales:p.cuotas_totales+" cuotas"):""}${p.dia_vencimiento?" · vence el "+p.dia_vencimiento:""}${p.ya?`<br><i class="imp-ya">Ya lo tenés cargado</i>`:""}</span></label>`).join("")+`</div>`;
+      <span><b>${impEsc(p.nombre)}</b>${p.entidad?" · "+impEsc(p.entidad):""}<br>Cuota <b>${$(p.cuota_mensual)}</b>${p.cuotas_totales?" · "+(p.cuota_actual?"cuota "+p.cuota_actual+" de "+p.cuotas_totales:p.cuotas_totales+" cuotas"):""}${p.proxima_cuota_fecha?" · próxima vence el "+impEsc(p.proxima_cuota_fecha.split("-").reverse().join("/")):(p.dia_vencimiento?" · vence el "+p.dia_vencimiento:"")}${p.ya?`<br><i class="imp-ya">Ya lo tenés cargado</i>`:""}</span></label>`).join("")+`</div>`;
   if(P.movimientos.length) h += `<div class="pl-step"><h3>🧾 Movimientos (${P.movimientos.length})</h3>`+P.movimientos.map((m,i)=>`<label class="imp-row"><input type="checkbox" data-imp="m:${i}:ok" ${m.ok?"checked":""}>
       <span>${impEsc(m.descripcion)}<br><small>${m.fecha?impEsc(m.fecha.split("-").reverse().join("/")):"sin fecha"} · ${impEsc(m.categoria||"")} · ${m.estado==="Pagado"?"Pagado":"Pendiente"}</small>${m.dup?`<br><i class="imp-ya">Parece que ya está cargado</i>`:""}</span>
       <b class="${m.tipo==="Ingreso"?"pl-good":""}">${m.tipo==="Ingreso"?"+":"−"}${$(m.importe)}</b></label>`).join("")+`</div>`;
@@ -3429,11 +3429,11 @@ function impAplicar(){
   });
   P.prestamos.forEach(p=>{
     if(!p.ok) return;
-    const ym = ymDeHoy(), total = Math.max(1, Math.floor(p.cuotas_totales||p.cuota_actual||1)), nro = Math.min(total, Math.max(1, Math.floor(p.cuota_actual||1)));
+    const pf = /^\d{4}-\d{2}-\d{2}$/.test(p.proxima_cuota_fecha||"") ? p.proxima_cuota_fecha : "", ym = pf ? pf.slice(0,7) : ymDeHoy(), total = Math.max(1, Math.floor(p.cuotas_totales||p.cuota_actual||1)), nro = Math.min(total, Math.max(1, Math.floor(p.cuota_actual||1)));
     state.deudas = state.deudas||[];
     state.deudas.push({ id:crypto.randomUUID(), importesPorCuota:{}, nombre:p.nombre, categoria:"Préstamos", entidad:p.entidad||"", medioPago:"Débito", moneda:"ARS",
       montoOriginalMoneda:null, cotizacion:null, fechaCotizacion:"", cuotaMensual:Math.round(p.cuota_mensual), cuotasTotales:total, anclaYM:ym, desdeYM:ym, anclaNro:nro,
-      dia:Math.min(31,Math.max(1,Math.floor(p.dia_vencimiento||1))), estado:"Activa", observaciones:"Importado"+(p.saldo_pendiente?" · saldo pendiente "+Math.round(p.saldo_pendiente):""), esEjemplo:false });
+      dia:Math.min(31,Math.max(1,Math.floor(pf ? Number(pf.slice(8,10)) : (p.dia_vencimiento||1)))), estado:"Activa", observaciones:"Importado"+(p.saldo_pendiente?" · saldo pendiente "+Math.round(p.saldo_pendiente):""), esEjemplo:false });
     nP++;
   });
   const catOk = (tipo,c)=> (tipo==="Gasto"?CAT_GASTO:CAT_INGRESO).includes(c) ? c : (tipo==="Gasto"?"Otros":"Otros ingresos");
@@ -3545,7 +3545,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-19.76";
+const APP_BUILD = "2026-12-19.77";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();
