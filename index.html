@@ -3235,7 +3235,8 @@ function renderImportar(){
         <input type="file" id="impFile" multiple accept="image/*,.pdf,.xlsx,.csv,.txt" style="display:none"></label>
       <div id="impNombres" class="pl-help" style="margin-top:8px">${impArchivos.length? impArchivos.map(f=>"• "+impEsc(f.name)).join("<br>") : "Todavía no elegiste nada."}</div>
       ${cod ? `<p class="pl-note">Código guardado en este celular. <a href="#" id="impCambiarCod">Cambiar</a></p>`
-            : `<div class="form-field" style="margin:8px 0 0"><label>Código de acceso (una sola vez)</label><input id="impCodigo" type="text" autocomplete="off" placeholder="El que te pasó Claude"></div>`}
+            : `<div class="form-field" style="margin:8px 0 0"><label>Código de acceso (una sola vez)</label><input id="impCodigo" type="text" autocomplete="off" placeholder="El que te pasó Claude"></div>
+            <button class="btn" id="impGuardarCod" style="width:100%;margin-top:8px;padding:10px;font-size:15px">💾 Guardar código y traer mis datos</button>`}
       <button class="btn btn-primary" id="impLeer" style="width:100%;margin-top:10px;padding:12px;font-size:16px">🔍 Leer archivos</button>
       <div id="impEstado" class="pl-help" style="margin-top:8px">${impEsc(impEstado)}</div>
     </div>
@@ -3259,7 +3260,7 @@ function impArmarPropuesta(r){
   const movs = state.movimientos;
   const fechaDup = (fecha, imp, tipo) => movs.some(m=>m.tipo===tipo && Math.abs(Number(m.importe)-imp)<1 && (!fecha || m.fecha===fecha));
   impProp = {
-    notas: r.notas||"",
+    notas: r.notas||"", plan: r.plan||null,
     tarjetas: (r.tarjetas||[]).map(t=>({ ...t, cardId: impMatchTarjeta(t.nombre), usaSaldo: t.saldo_total>0, usaMin: t.pago_minimo>0, usaPago: t.pagado>0 })),
     prestamos: (r.prestamos||[]).filter(p=>p.cuota_mensual>0).map(p=>{
       const pn = impNorm(p.nombre);
@@ -3418,6 +3419,7 @@ function impAplicar(){
     if(!card){ card = {id:crypto.randomUUID(), nombre:t.nombre, banco:"", limite:0, consumo:0, cierre:"", vencimiento:"", pagoMinimo:0, pagoPrevisto:0, saldoFinanciado:0, tasa:"", estado:"Activa", esEjemplo:false}; state.tarjetas.push(card); }
     if(t.usaSaldo) card.saldoFinanciado = Math.round(t.saldo_total);
     if(t.usaMin) card.pagoMinimo = Math.round(t.pago_minimo);
+    if(t.tasa_mensual>0) card.tasa = String(t.tasa_mensual);
     if(t.usaPago){
       const f = /^\d{4}-\d{2}-\d{2}$/.test(t.fecha_pago||"") ? t.fecha_pago : hoyISO();
       const {mes,anio} = mesDe(f);
@@ -3429,11 +3431,13 @@ function impAplicar(){
   });
   P.prestamos.forEach(p=>{
     if(!p.ok) return;
-    const pf = /^\d{4}-\d{2}-\d{2}$/.test(p.proxima_cuota_fecha||"") ? p.proxima_cuota_fecha : "", ym = pf ? pf.slice(0,7) : ymDeHoy(), total = Math.max(1, Math.floor(p.cuotas_totales||p.cuota_actual||1)), nro = Math.min(total, Math.max(1, Math.floor(p.cuota_actual||1)));
+    const pf = /^\d{4}-\d{2}-\d{2}$/.test(p.proxima_cuota_fecha||"") ? p.proxima_cuota_fecha : "", ym = p.ancla_ym || (pf ? pf.slice(0,7) : ymDeHoy()), total = Math.max(1, Math.floor(p.cuotas_totales||p.cuota_actual||1)), nro = Math.min(total, Math.max(1, Math.floor(p.cuota_actual||1)));
     state.deudas = state.deudas||[];
-    state.deudas.push({ id:crypto.randomUUID(), importesPorCuota:{}, nombre:p.nombre, categoria:"Préstamos", entidad:p.entidad||"", medioPago:"Débito", moneda:"ARS",
-      montoOriginalMoneda:null, cotizacion:null, fechaCotizacion:"", cuotaMensual:Math.round(p.cuota_mensual), cuotasTotales:total, anclaYM:ym, desdeYM:ym, anclaNro:nro,
-      dia:Math.min(31,Math.max(1,Math.floor(pf ? Number(pf.slice(8,10)) : (p.dia_vencimiento||1)))), estado:"Activa", observaciones:"Importado"+(p.saldo_pendiente?" · saldo pendiente "+Math.round(p.saldo_pendiente):""), esEjemplo:false });
+    const did = crypto.randomUUID();
+    state.deudas.push({ id:did, importesPorCuota:{}, ...(p.dias_por_cuota?{diaPorCuota:p.dias_por_cuota}:{}), nombre:p.nombre, categoria:"Préstamos", entidad:p.entidad||"", medioPago:"Débito", moneda:"ARS",
+      montoOriginalMoneda:null, cotizacion:null, fechaCotizacion:"", cuotaMensual:Math.round(p.cuota_mensual*100)/100, cuotasTotales:total, anclaYM:ym, desdeYM:ym, anclaNro:nro,
+      dia:Math.min(31,Math.max(1,Math.floor((p.dias_por_cuota&&p.dias_por_cuota[nro]) || (pf ? Number(pf.slice(8,10)) : (p.dia_vencimiento||1))))), estado:"Activa", observaciones:"Importado"+(p.saldo_pendiente?" · saldo pendiente "+Math.round(p.saldo_pendiente):""), esEjemplo:false });
+    if(Array.isArray(p.pagadas)&&p.pagadas.length){ try{ actualizarMovsPrestamos(); }catch(e){} state.movimientos.filter(m=>m.origenPrestamo===did&&p.pagadas.includes(m.cuotaNro)).forEach(m=>{ m.estado="Pagado"; }); }
     nP++;
   });
   const catOk = (tipo,c)=> (tipo==="Gasto"?CAT_GASTO:CAT_INGRESO).includes(c) ? c : (tipo==="Gasto"?"Otros":"Otros ingresos");
@@ -3444,6 +3448,7 @@ function impAplicar(){
     state.movimientos.push({id:crypto.randomUUID(), fecha:f, mesRef:mes, anio, tipo:m.tipo, categoria:catOk(m.tipo,m.categoria), subcategoria:"", descripcion:m.descripcion, importe:Math.round(m.importe), medioPago:"Débito", estado:m.estado==="Pagado"?"Pagado":"Pendiente", observaciones:"Importado", recurrente:false, fechaOk:true});
     nM++;
   });
+  if(P.plan && P.plan.aguinaldo>0){ const pl=planGet(); if(!(Number(pl.aguinaldo)>0)) pl.aguinaldo = Number(P.plan.aguinaldo); }
   if(nP){ try{ actualizarMovsPrestamos(); agregarMesActualSiCorresponde(); }catch(e){} }
   saveState();
   impProp = null; impArchivos = []; impEstado = `Listo ✔ Cargué ${nT} tarjeta(s), ${nP} préstamo(s) y ${nM} movimiento(s).`;
@@ -3458,9 +3463,35 @@ document.getElementById("impRoot").addEventListener("change",e=>{
 });
 document.getElementById("impRoot").addEventListener("click",e=>{
   if(e.target.id==="impLeer") impLeer();
+  else if(e.target.id==="impGuardarCod"){ const v=(document.getElementById("impCodigo").value||"").trim(); if(!v){ toast("Escribí el código."); return; } try{ localStorage.setItem("eqImpCode",v); }catch(x){} impEstado="Código guardado. Buscando datos…"; renderImportar(); buzonRevisar(true).then(()=>{ impEstado=""; renderImportar(); }); }
   else if(e.target.id==="impAplicar") impAplicar();
   else if(e.target.id==="impCambiarCod"){ e.preventDefault(); try{ localStorage.removeItem("eqImpCode"); }catch(x){} renderImportar(); }
 });
+
+
+/* ===== Buzón privado: datos que Claude deja en tu Supabase; se aplican solos una vez ===== */
+let buzonBusy=false, buzonUlt=0;
+async function buzonRevisar(forzar){
+  const cod = impCodigo(); if(!cod || buzonBusy) return;
+  if(!forzar && Date.now()-buzonUlt < 120000) return;
+  buzonBusy=true; buzonUlt=Date.now();
+  try{
+    state.config.buzonAplicados = state.config.buzonAplicados||[];
+    const res = await fetch(IMP_URL,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code:cod,accion:"buzon",aplicados:state.config.buzonAplicados})});
+    if(!res.ok) return;
+    const r = await res.json(); let n=0;
+    for(const it of (r.patches||[])){
+      if(state.config.buzonAplicados.includes(it.id)) continue;
+      impArmarPropuesta(it.patch);
+      impProp.tarjetas.forEach(t=>{ t.usaSaldo = t.saldo_total>0; t.usaMin = t.pago_minimo>0; t.usaPago = t.pagado>0; });
+      impAplicar();
+      state.config.buzonAplicados.push(it.id); n++;
+    }
+    if(n){ saveState(); impEstado=""; renderView(currentView); toast("Se cargaron datos nuevos que te dejó Claude."); }
+  }catch(e){} finally{ buzonBusy=false; }
+}
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) buzonRevisar(false); });
+setTimeout(()=>buzonRevisar(true),1500);
 
 /* ===================== INIT ===================== */
 document.getElementById("btnNuevoMov").onclick = ()=> openMovModal(null);
@@ -3545,7 +3576,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-19.77";
+const APP_BUILD = "2026-12-19.78";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();
