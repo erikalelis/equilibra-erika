@@ -3523,7 +3523,7 @@ function impAplicar(){
   if(P.syncIng && P.syncIng.length){
     P.syncIng.forEach(it=>{
       const {mes,anio} = ymSplit(it.ym), dia = Math.min(diasDelMes(it.ym), Math.max(1, Number(it.dia)||1)), fecha = it.ym+"-"+pad2(dia);
-      let m = state.movimientos.find(x=>x.tipo==="Ingreso" && x.mesRef===mes && x.anio===anio && (it.porDesc ? impNorm(x.descripcion).includes(impNorm(it.porDesc)) : x.categoria===it.categoria));
+      let m = state.movimientos.find(x=>x.tipo==="Ingreso" && x.mesRef===mes && x.anio===anio && (it.porDesc ? String(it.porDesc).split('|').some(pd=>impNorm(x.descripcion).includes(impNorm(pd))) : x.categoria===it.categoria));
       if(m){ m.importe = Math.round(it.importe); if(it.porDesc){ if(it.descripcion) m.descripcion = it.descripcion; if(it.categoria && CAT_INGRESO.includes(it.categoria)) m.categoria = it.categoria; } if(it.estado) m.estado = it.estado; if(it.estado==="Pagado" && !m.fecha) m.fecha = fecha; }
       else state.movimientos.push({id:crypto.randomUUID(), fecha, mesRef:mes, anio, tipo:"Ingreso", categoria:it.categoria, subcategoria:"", descripcion:it.descripcion, importe:Math.round(it.importe), medioPago:"Transferencia", estado:it.estado||"Pendiente", observaciones:"", recurrente:false});
       nIng++;
@@ -3604,7 +3604,7 @@ async function buzonRevisar(forzar){
   buzonBusy=true; buzonUlt=Date.now();
   try{
     state.config.buzonAplicados = state.config.buzonAplicados||[];
-    const res = await fetch(IMP_URL,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code:cod,accion:"buzon",aplicados:state.config.buzonAplicados})});
+    const res = await fetch(IMP_URL,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code:cod,accion:"buzon",aplicados:state.config.buzonAplicados,build:APP_BUILD})});
     if(!res.ok) return;
     const r = await res.json(); let n=0;
     for(const it of (r.patches||[])){
@@ -3703,7 +3703,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-19.85";
+const APP_BUILD = "2026-12-19.86";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();
