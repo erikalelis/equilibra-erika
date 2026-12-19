@@ -3073,7 +3073,54 @@ function planInp(label, key, val, extra){
   return `<div class="form-field" style="margin:0"><label>${label}</label><input type="number" inputmode="decimal" step="any" data-p="${key}" value="${val===0||val==null?'':val}" ${extra||''}></div>`;
 }
 
-/* ---- Mi plan: deuda total, 3 pasos y educación financiera ---- */
+
+/* ---- Mi plan: "Este mes" (a dónde va cada peso al cobrar) ---- */
+function planEsteMes(p){
+  const m = p.mes; if(!m || !Array.isArray(m.ingresos)) return null;
+  const hoy = ymDeHoy(), dia = new Date().getDate();
+  const primerYm = dia>=15 ? ymAdd(hoy,1) : hoy;
+  const ym = (p.mesSel && /^\d{4}-\d{2}$/.test(p.mesSel)) ? p.mesSel : primerYm;
+  const vale = it => (!it.solo||it.solo===ym) && (!it.desde||ym>=it.desde) && (!it.hasta||ym<=it.hasta);
+  const ingresos = m.ingresos.filter(vale), fijos = (m.fijos||[]).filter(vale);
+  const sum = a => a.reduce((x,i)=>x+(Number(i.m)||0),0);
+  const cuotas = [];
+  (state.deudas||[]).filter(d=>d.estado!=="Inactiva").forEach(d=>{ const c = cuotaEnMes(d,ym); if(c) cuotas.push({n:d.nombre, dia:c.dia, nro:c.nro, total:c.total, m:c.importe}); });
+  cuotas.sort((a,b)=>a.dia-b.dia);
+  const tj = (state.tarjetas||[]).filter(t=>t.estado!=="Inactiva").map(t=>({t, saldo:(Number(t.saldoFinanciado)>0?Number(t.saldoFinanciado):(Number(t.consumo)||0))})).filter(x=>x.saldo>0);
+  const chicas = ym===primerYm ? tj.filter(x=>x.saldo<=400000) : [];
+  const grandes = tj.filter(x=>x.saldo>400000).sort((a,b)=>b.saldo-a.saldo);
+  const sobre = (p.sobreM && p.sobreM[ym]!==undefined) ? Number(p.sobreM[ym])||0 : ((m.sobreM && m.sobreM[ym]!==undefined) ? Number(m.sobreM[ym])||0 : (Number(p.sobre)||0));
+  const totalIng = sum(ingresos), totalFijos = sum(fijos), totalCuotas = sum(cuotas), totalChicas = chicas.reduce((x,i)=>x+i.saldo,0);
+  const aVisa = totalIng - totalFijos - totalCuotas - totalChicas - sobre;
+  const minimo = grandes.reduce((x,i)=>x+(Number(i.t.pagoMinimo)||0),0);
+  return { ym, primerYm, hoy, ingresos, fijos, cuotas, chicas, grandes, sobre, totalIng, totalFijos, totalCuotas, totalChicas, aVisa, minimo };
+}
+function planEsteMesHTML(p){
+  const e = planEsteMes(p); if(!e) return "";
+  const nom = ym => { const s=ymSplit(ym); return s.mes+" "+s.anio; };
+  const opts = [0,1,2,3,4,5].map(i=>{ const y=ymAdd(e.hoy,i); return `<option value="${y}" ${y===e.ym?"selected":""}>${nom(y)}</option>`; }).join("");
+  const linea = (n,v,cls)=>`<div class="pl-line"><span>${n}</span><b ${cls?`style="color:${cls}"`:""}>${v}</b></div>`;
+  const det = (titulo,total,items,fmt)=>`<details class="mia-mas" style="margin:2px 0"><summary style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;list-style:none;cursor:pointer"><span>▸ ${titulo}</span><b style="white-space:nowrap">${total}</b></summary>${items.map(fmt).join("")}</details>`;
+  const visa = e.grandes[0] ? e.grandes[0].t.nombre : "la tarjeta grande";
+  const alerta = e.aVisa < 0
+    ? `<p class="pl-help" style="color:#b3261e;margin:6px 0 0">⚠ Con este número no alcanza: bajá lo de vivir o hay un gasto de más.</p>`
+    : (e.minimo>0 && e.aVisa < e.minimo ? `<p class="pl-help" style="color:#b3261e;margin:6px 0 0">⚠ Es menos que el mínimo de la tarjeta (${fmtMoney(e.minimo)}). Bajá lo de vivir.</p>` : "");
+  return `
+    <div class="pl-step"><h3>📅 Este mes: a dónde va cada peso</h3>
+      <div class="form-field" style="margin:0 0 6px"><select data-p="mesSel">${opts}</select></div>
+      ${det("Lo que cobrás", fmtMoney(e.totalIng), e.ingresos, i=>`<div class="pl-line"><span>${impEsc(i.n)}</span><span>${fmtMoney(i.m)}</span></div>`)}
+      ${det("Lo fijo (alquiler, servicios…)", "− "+fmtMoney(e.totalFijos), e.fijos, i=>`<div class="pl-line"><span>${impEsc(i.n)}</span><span>${fmtMoney(i.m)}</span></div>`)}
+      ${det("Cuotas de préstamos", "− "+fmtMoney(e.totalCuotas), e.cuotas, i=>`<div class="pl-line"><span>${impEsc(i.n)} · día ${i.dia} · ${i.nro}/${i.total}</span><span>${fmtMoney(i.m)}</span></div>`)}
+      ${e.chicas.length ? det("Tarjetas chicas (pagar completas)", "− "+fmtMoney(e.totalChicas), e.chicas, i=>`<div class="pl-line"><span>${impEsc(i.t.nombre)}${i.t.vencimiento?` · vence ${impEsc(i.t.vencimiento)}`:""}</span><span>${fmtMoney(i.saldo)}</span></div>`) : ""}
+      <div class="pl-row" style="margin-top:8px">${planInp("Para vivir con débito (comida, transporte, delivery)","sobre", e.sobre, `data-ym="${e.ym}"`)}</div>
+      <p class="pl-help" style="margin:2px 0 8px">${e.sobre>0 ? `Son unos <b>${fmtMoney(Math.round(e.sobre/4.3/1000)*1000)} por semana</b>. Sin usar las tarjetas.` : "Este mes no gastás en Argentina."}</p>
+      ${linea("Va a "+impEsc(visa), fmtMoney(Math.max(0,e.aVisa)), e.aVisa<0?"#b3261e":"")}
+      ${alerta}
+      <p class="pl-help" style="margin:6px 0 0">Cobrás el primer día hábil del mes. El mínimo real de la tarjeta es el que figura en tu resumen. No es asesoramiento financiero.</p>
+    </div>`;
+}
+
+/* ---- Mi plan: deuda total, 3 pasos ---- */
 function planDeudaTotal(){
   const tarj = (state.tarjetas||[]).filter(t=>t.estado!=="Inactiva").reduce((a,t)=>a+(Number(t.saldoFinanciado)>0?Number(t.saldoFinanciado):(Number(t.consumo)||0)),0);
   let prest = 0; const hoy = ymDeHoy();
@@ -3151,7 +3198,7 @@ function renderPlan(){
     </div>
     <div class="pl-step"><h3>✅ Tu plan en 3 pasos <small style="font-weight:500;opacity:.7">(${hechos}/3)</small></h3>
       ${PLAN_PASOS.map((t,i)=>`<label class="imp-ck"><input type="checkbox" data-paso="${i}" ${p.pasos[i]?"checked":""}> <span>${t}</span></label>`).join("")}
-    </div>`;
+    </div>` + planEsteMesHTML(p);
   root.innerHTML = topHTML + `
     <p class="pl-help" style="margin-top:0">Completá cada número y tocá <b>“Listo, calcular”</b> (o cerrá el teclado): el plan se actualiza solo. No es asesoramiento financiero.</p>
 
@@ -3233,6 +3280,8 @@ document.getElementById("planRoot").addEventListener("change", (e)=>{
   }
   else if(k.startsWith("v:")){ const c = k.slice(2); p.viaje[c] = c==="fecha" ? val : num(); }
   else if(k==="fondo"){ state.config.fondoEmergencia = num(); }
+  else if(k==="mesSel"){ p.mesSel = val; }
+  else if(k==="sobre"){ if(el.dataset.ym){ p.sobreM = p.sobreM||{}; p.sobreM[el.dataset.ym] = num(); } else p.sobre = num(); }
   else if(k==="gastosBase"||k==="aguinaldo"||k==="extra"||k==="emergAporte"||k==="pctEmerg"||k==="pctViaje"){ p[k] = num(); }
   saveState(); renderPlan();
 });
@@ -3287,7 +3336,7 @@ function impArmarPropuesta(r){
   const movs = state.movimientos;
   const fechaDup = (fecha, imp, tipo) => movs.some(m=>m.tipo===tipo && Math.abs(Number(m.importe)-imp)<1 && (!fecha || m.fecha===fecha));
   impProp = {
-    notas: r.notas||"", plan: r.plan||null,
+    notas: r.notas||"", plan: r.plan||null, fondo: Number(r.fondo)||0,
     tarjetas: (r.tarjetas||[]).map(t=>({ ...t, cardId: impMatchTarjeta(t.nombre), usaSaldo: t.saldo_total>0, usaMin: t.pago_minimo>0, usaPago: t.pagado>0 })),
     prestamos: (r.prestamos||[]).filter(p=>p.cuota_mensual>0).map(p=>{
       const pn = impNorm(p.nombre);
@@ -3475,6 +3524,8 @@ function impAplicar(){
     state.movimientos.push({id:crypto.randomUUID(), fecha:f, mesRef:mes, anio, tipo:m.tipo, categoria:catOk(m.tipo,m.categoria), subcategoria:"", descripcion:m.descripcion, importe:Math.round(m.importe), medioPago:"Débito", estado:m.estado==="Pagado"?"Pagado":"Pendiente", observaciones:"Importado", recurrente:false, fechaOk:true});
     nM++;
   });
+  if(P.plan && P.plan.mes){ const pl=planGet(); pl.mes = P.plan.mes; if(P.plan.sobre>0 && !(Number(pl.sobre)>0)) pl.sobre = Number(P.plan.sobre); }
+  if(P.fondo>0){ state.config.fondoEmergencia = Math.round(P.fondo); }
   if(P.plan && P.plan.aguinaldo>0){ const pl=planGet(); if(!(Number(pl.aguinaldo)>0)) pl.aguinaldo = Number(P.plan.aguinaldo); }
   if(nP){ try{ actualizarMovsPrestamos(); agregarMesActualSiCorresponde(); }catch(e){} }
   saveState();
@@ -3603,7 +3654,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-19.80";
+const APP_BUILD = "2026-12-19.81";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();

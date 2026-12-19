@@ -1,4 +1,4 @@
-const CACHE_NAME = "equilibra-v62";
+const CACHE_NAME = "equilibra-v63";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
