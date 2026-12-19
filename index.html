@@ -3078,7 +3078,7 @@ function renderPlan(){
   const tot = totalesDelMes(currentMes, currentAnio);
   const libre = tot.resultado;
   const agui = Number(p.aguinaldo)||0;
-  const pE = Math.min(80, Math.max(0, Number(p.pctEmerg)||0)), pV = Math.min(60, Math.max(0, Number(p.pctViaje)||0));
+  const pE = Math.min(80, Math.max(0, Number(p.pctEmerg)||0)), pV = 0;
   const mE = Math.round(agui*pE/100), mV = Math.round(agui*pV/100), mD = Math.max(0, agui - mE - mV);
   const extra = Number(p.extra)||0;
   const hayDeuda = cards.some(c=>c.saldo>0);
@@ -3103,7 +3103,7 @@ function renderPlan(){
   const faltaV = Math.max(0, metaV - actV);
   const porMesV = mesesV>0 ? Math.ceil(faltaV/mesesV) : faltaV;
 
-  const planMensual = extra + aporteF + porMesV;
+  const planMensual = extra + aporteF;
   const alcanza = libre - planMensual;
 
   const cardsHTML = cards.length ? cards.map(c=>`<div class="pl-card"><h4>💳 ${c.nombre}</h4>
@@ -3123,11 +3123,8 @@ function renderPlan(){
             <div class="pl-row">${planInp("Aguinaldo (neto)","aguinaldo", agui)}</div>
       <label class="pl-help" style="display:block;margin:4px 0 0">Fondo de emergencia: <b>${pE}%</b></label>
       <input class="pl-range" type="range" min="0" max="60" step="5" value="${pE}" data-p="pctEmerg">
-      <label class="pl-help" style="display:block;margin:4px 0 0">Viaje: <b>${pV}%</b></label>
-      <input class="pl-range" type="range" min="0" max="40" step="5" value="${pV}" data-p="pctViaje">
-      <div class="pl-chips">
-        <div class="pl-chip">Emergencia<b>${fmtMoney(mE)}</b></div>
-        <div class="pl-chip">Viaje<b>${fmtMoney(mV)}</b></div>
+      <div class="pl-chips" style="grid-template-columns:1fr 1fr">
+        <div class="pl-chip">Fondo de emergencia<b>${fmtMoney(mE)}</b></div>
         <div class="pl-chip">Tarjetas<b>${fmtMoney(mD)}</b></div>
       </div>
       <button class="btn btn-primary" style="width:100%;margin-top:8px" onclick="document.activeElement&&document.activeElement.blur();window.scrollBy({top:0})">✔ Listo, calcular</button>
@@ -3159,7 +3156,7 @@ function renderPlan(){
       ${!sim.noTermina && !simOtra.noTermina && Math.abs(simOtra.interes-sim.interes)>1 ? `<p class="pl-note">Si empezaras por ${p.estrategia==="tasa"?"la más chica":"la de más interés"}: ${planMesesATexto(simOtra.meses)} y ${fmtMoney(simOtra.interes)} de interés.</p>`:""}
     </div>` : ""}
 
-    <div class="pl-step"><h3><i>4</i>Fondo de emergencia</h3>
+    <div class="pl-step"><h3><i>4</i>Mi fondo de emergencia (ahorro)</h3>
             <div class="pl-seg" style="grid-template-columns:repeat(3,1fr)">${[3,4,6].map(n=>`<button data-mf="${n}" class="${(Number(p.mesesFondo)||3)===n?"on":""}">${n} meses</button>`).join("")}</div>
       <div class="pl-row three">${planInp("Gastos/mes","gastosBase", gastosBase)}${planInp("Ya tengo","fondo", fondoAct)}${planInp("Guardo/mes","emergAporte", aporteF)}</div>
       <div class="pl-line"><span>Meta (${Number(p.mesesFondo)||3} meses de gastos)</span><b>${fmtMoney(metaFondo)}</b></div>
@@ -3167,19 +3164,11 @@ function renderPlan(){
       <div class="pl-line"><span>Con el aguinaldo · te falta</span><b>${fmtMoney(fondoFinal)} · ${fmtMoney(faltaFondo)}${mesesFondo?" ("+planMesesATexto(mesesFondo)+")":""}</b></div>
     </div>
 
-    <div class="pl-step"><h3><i>5</i>Viaje sola</h3>
-      <div class="pl-row three">${planInp("Necesito","v:meta", metaV)}${planInp("Ya tengo","v:actual", Number(v.actual)||0)}<div class="form-field" style="margin:0"><label>Fecha</label><input type="month" data-p="v:fecha" value="${v.fecha||""}"></div></div>
-      ${metaV>0 ? `<div class="pl-bar"><i style="width:${Math.min(100,actV/metaV*100)}%"></i></div>
-      <div class="pl-line"><span>Con el aguinaldo · te falta</span><b>${fmtMoney(actV)} · ${fmtMoney(faltaV)}</b></div>
-      <div class="pl-line"><span>Guardar por mes (${mesesV} meses)</span><b>${fmtMoney(porMesV)}</b></div>`:""}
-      <p class="pl-note">Mejor llevar el viaje separado del fondo de emergencia.</p>
-    </div>
-
     <div class="pl-result"><h4>📅 Tu mes con este plan</h4>
-      <div class="pl-line"><span>Deudas ${fmtMoney(extra)} + emergencia ${fmtMoney(aporteF)} + viaje ${fmtMoney(porMesV)}</span></div>
+      <div class="pl-line"><span>Deudas ${fmtMoney(extra)} + fondo de emergencia ${fmtMoney(aporteF)}</span></div>
       <div class="pl-line"><span><b>Total a separar por mes</b></span><b>${fmtMoney(planMensual)}</b></div>
       <div class="pl-line"><span>Te queda libre este mes</span><b>${fmtMoney(libre)}</b></div>
-      <p class="pl-note ${alcanza<0?"pl-bad":"pl-good"}" style="font-size:13.5px">${planMensual===0 ? "Completá los pasos para ver si te alcanza." : alcanza>=0 ? "✅ Te alcanza: sobran "+fmtMoney(alcanza)+" por mes." : "⚠️ Falta "+fmtMoney(-alcanza)+" por mes. Probá bajar el aporte al viaje primero y mantené el extra de deudas y el fondo."}</p>
+      <p class="pl-note ${alcanza<0?"pl-bad":"pl-good"}" style="font-size:13.5px">${planMensual===0 ? "Completá los pasos para ver si te alcanza." : alcanza>=0 ? "✅ Te alcanza: sobran "+fmtMoney(alcanza)+" por mes." : "⚠️ Falta "+fmtMoney(-alcanza)+" por mes. Probá bajar un poco el aporte al fondo y mantené el extra para las deudas."}</p>
     </div>
 
     <details class="pl-step pl-fold"><summary>📌 El orden que te sugiero</summary>
@@ -3189,7 +3178,7 @@ function renderPlan(){
         <li>Todo lo extra va a una sola tarjeta (la de más interés), y las demás en el mínimo.</li>
         <li>Cuando cerrás una, esa plata (su mínimo) pasa a la siguiente, así acelerás sin esfuerzo.</li>
         <li>No uses las tarjetas para gastos nuevos mientras estés saliendo, o la deuda no baja.</li>
-        <li>Con las tarjetas saldadas, subí el fondo de emergencia y el viaje con lo que se libera.</li>
+        <li>Con las tarjetas saldadas, mandá todo lo que se libera al fondo de emergencia.</li>
       </ol>
       <p class="pl-note">Si tenés dudas con un banco o un refinanciamiento, consultalo con tu banco o un asesor: yo solo hago las cuentas con lo que cargaste.</p>
     </details>`;
@@ -3576,7 +3565,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-19.78";
+const APP_BUILD = "2026-12-19.79";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();
