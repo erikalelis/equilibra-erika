@@ -3336,7 +3336,7 @@ function impArmarPropuesta(r){
   const movs = state.movimientos;
   const fechaDup = (fecha, imp, tipo) => movs.some(m=>m.tipo===tipo && Math.abs(Number(m.importe)-imp)<1 && (!fecha || m.fecha===fecha));
   impProp = {
-    notas: r.notas||"", plan: r.plan||null, fondo: Number(r.fondo)||0,
+    notas: r.notas||"", plan: r.plan||null, fondo: Number(r.fondo)||0, syncPrest: Array.isArray(r.sync_prestamos)?r.sync_prestamos:null,
     tarjetas: (r.tarjetas||[]).map(t=>({ ...t, cardId: impMatchTarjeta(t.nombre), usaSaldo: t.saldo_total>0, usaMin: t.pago_minimo>0, usaPago: t.pagado>0 })),
     prestamos: (r.prestamos||[]).filter(p=>p.cuota_mensual>0).map(p=>{
       const pn = impNorm(p.nombre);
@@ -3516,6 +3516,27 @@ function impAplicar(){
     if(Array.isArray(p.pagadas)&&p.pagadas.length){ try{ actualizarMovsPrestamos(); }catch(e){} state.movimientos.filter(m=>m.origenPrestamo===did&&p.pagadas.includes(m.cuotaNro)).forEach(m=>{ m.estado="Pagado"; }); }
     nP++;
   });
+  let nCerr = 0;
+  if(P.syncPrest && P.syncPrest.length){
+    state.deudas = state.deudas||[];
+    const usados = new Set();
+    P.syncPrest.forEach(sp=>{
+      const total = Math.max(1, Math.floor(sp.cuotas_totales||1)), nro = Math.min(total, Math.max(1, Math.floor(sp.cuota_actual||1))), ym = sp.ancla_ym||ymDeHoy(), pn = impNorm(sp.nombre);
+      const act = state.deudas.filter(d=>d.estado!=="Inactiva" && !usados.has(d.id));
+      let d = act.find(x=>Math.abs(Number(x.cuotaMensual)-sp.cuota_mensual)<1 && Number(x.cuotasTotales)===total) || act.find(x=>impNorm(x.nombre)===pn && Number(x.cuotasTotales)===total);
+      const dia = Math.min(31,Math.max(1,Math.floor((sp.dias_por_cuota&&sp.dias_por_cuota[nro]) || sp.dia_vencimiento || 1)));
+      if(!d){
+        d = { id:crypto.randomUUID(), importesPorCuota:{}, categoria:"Préstamos", medioPago:"Débito", moneda:"ARS", montoOriginalMoneda:null, cotizacion:null, fechaCotizacion:"", estado:"Activa", esEjemplo:false };
+        state.deudas.push(d); nP++;
+      }
+      Object.assign(d, { nombre:sp.nombre, entidad:sp.entidad||d.entidad||"", cuotaMensual:Math.round(sp.cuota_mensual*100)/100, cuotasTotales:total, anclaYM:ym, desdeYM:ym, anclaNro:nro, dia, estado:"Activa", observaciones:"Actualizado por Claude" });
+      if(sp.dias_por_cuota) d.diaPorCuota = sp.dias_por_cuota; else delete d.diaPorCuota;
+      usados.add(d.id);
+      if(Array.isArray(sp.pagadas)&&sp.pagadas.length){ try{ actualizarMovsPrestamos(); }catch(e){} state.movimientos.filter(m=>m.origenPrestamo===d.id&&sp.pagadas.includes(m.cuotaNro)).forEach(m=>{ m.estado="Pagado"; }); }
+    });
+    state.deudas.forEach(d=>{ if(d.estado!=="Inactiva" && !usados.has(d.id)){ d.estado="Inactiva"; d.observaciones=(d.observaciones?d.observaciones+" · ":"")+"Terminado: cerrado por la actualización"; nCerr++; } });
+    try{ actualizarMovsPrestamos(); agregarMesActualSiCorresponde(); }catch(e){}
+  }
   const catOk = (tipo,c)=> (tipo==="Gasto"?CAT_GASTO:CAT_INGRESO).includes(c) ? c : (tipo==="Gasto"?"Otros":"Otros ingresos");
   P.movimientos.forEach(m=>{
     if(!m.ok) return;
@@ -3530,7 +3551,7 @@ function impAplicar(){
   if(nP){ try{ actualizarMovsPrestamos(); agregarMesActualSiCorresponde(); }catch(e){} }
   saveState();
   impProp = null; impArchivos = []; impEstado = `Listo ✔ Cargué ${nT} tarjeta(s), ${nP} préstamo(s) y ${nM} movimiento(s).`;
-  toast("Datos importados."); renderImportar();
+  toast(nCerr?("Datos importados. Cerré "+nCerr+" préstamo(s) que ya terminaron."):"Datos importados."); renderImportar();
 }
 document.getElementById("impRoot").addEventListener("change",e=>{
   const el=e.target;
@@ -3654,7 +3675,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-19.81";
+const APP_BUILD = "2026-12-19.82";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();
