@@ -3336,7 +3336,7 @@ function impArmarPropuesta(r){
   const movs = state.movimientos;
   const fechaDup = (fecha, imp, tipo) => movs.some(m=>m.tipo===tipo && Math.abs(Number(m.importe)-imp)<1 && (!fecha || m.fecha===fecha));
   impProp = {
-    notas: r.notas||"", plan: r.plan||null, fondo: Number(r.fondo)||0, syncPrest: Array.isArray(r.sync_prestamos)?r.sync_prestamos:null,
+    notas: r.notas||"", plan: r.plan||null, fondo: Number(r.fondo)||0, syncPrest: Array.isArray(r.sync_prestamos)?r.sync_prestamos:null, syncTarj: Array.isArray(r.sync_tarjetas)?r.sync_tarjetas:null,
     tarjetas: (r.tarjetas||[]).map(t=>({ ...t, cardId: impMatchTarjeta(t.nombre), usaSaldo: t.saldo_total>0, usaMin: t.pago_minimo>0, usaPago: t.pagado>0 })),
     prestamos: (r.prestamos||[]).filter(p=>p.cuota_mensual>0).map(p=>{
       const pn = impNorm(p.nombre);
@@ -3516,6 +3516,20 @@ function impAplicar(){
     if(Array.isArray(p.pagadas)&&p.pagadas.length){ try{ actualizarMovsPrestamos(); }catch(e){} state.movimientos.filter(m=>m.origenPrestamo===did&&p.pagadas.includes(m.cuotaNro)).forEach(m=>{ m.estado="Pagado"; }); }
     nP++;
   });
+  let nTj = 0;
+  if(P.syncTarj && P.syncTarj.length){
+    P.syncTarj.forEach(st=>{
+      let id = impMatchTarjeta(st.nombre), card = state.tarjetas.find(x=>x.id===id);
+      if(!card){ card = {id:crypto.randomUUID(), nombre:st.nombre, banco:"", limite:0, consumo:0, cierre:"", vencimiento:"", pagoMinimo:0, pagoPrevisto:0, saldoFinanciado:0, tasa:"", estado:"Activa", esEjemplo:false}; state.tarjetas.push(card); }
+      ["limite","consumo","pagoMinimo","pagoPrevisto","saldoFinanciado"].forEach(k=>{ if(st[k]!==undefined && st[k]!==null) card[k] = Math.round(Number(st[k])); });
+      ["cierre","vencimiento","tasa","banco"].forEach(k=>{ if(st[k]!==undefined && st[k]!==null) card[k] = String(st[k]); });
+      card.estado = "Activa";
+      const monto = montoTarjeta(card), hoyYm = ymDeHoy();
+      state.movimientos.forEach(m=>{ if(m.origenTarjeta===card.id && m.estado!=="Pagado" && !m.importeManual && ymStr(m.mesRef,m.anio)>=hoyYm && monto>0) m.importe = monto; });
+      nTj++;
+    });
+    try{ agregarMesActualSiCorresponde(); }catch(e){}
+  }
   let nCerr = 0;
   if(P.syncPrest && P.syncPrest.length){
     state.deudas = state.deudas||[];
@@ -3675,7 +3689,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-19.82";
+const APP_BUILD = "2026-12-19.83";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();
