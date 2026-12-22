@@ -1643,7 +1643,7 @@ function renderInicio(){
   const totPrev = totalesDelMes(prev.mes, prev.anio);
   const ymSel = ymStr(currentMes, currentAnio);
   const deudaTotal = saldoTotalPrestamos(ymSel);
-  const compromisos = state.recurrentes.filter(r=>r.activo).reduce((a,r)=>a+Number(r.importe||0),0) + prestamosDelMes(ymStr(currentMes, currentAnio)).reduce((a,x)=>a+x.c.importe,0);
+  const compromisos = state.recurrentes.filter(r=>r.activo && (!Array.isArray(r.meses) || !r.meses.length || r.meses.includes(MESES.indexOf(currentMes)+1))).reduce((a,r)=>a+Number(r.importe||0),0) + prestamosDelMes(ymStr(currentMes, currentAnio)).reduce((a,x)=>a+x.c.importe,0);
   const catGasto = gastosPorCategoria(currentMes, currentAnio);
   const ahorro = catGasto["Ahorro"] || 0;
   const fondoEmergencia = Number(state.config.fondoEmergencia)||0;
@@ -2442,7 +2442,7 @@ function renderRecurrentes(){
       <td>${r.fechaHabitual||"—"}</td>
       <td>${r.vencimiento||"—"}</td>
       <td>${r.medioPago}</td>
-      <td><span class="badge ${r.activo?'badge-pagado':'badge-pendiente'}">${r.activo?"Activo":"Inactivo"}</span></td>
+      <td><span class="badge ${r.activo?'badge-pagado':'badge-pendiente'}">${r.activo?"Activo":"Inactivo"}</span>${Array.isArray(r.meses)&&r.meses.length&&r.meses.length<12?`<br><small>solo ${MESES[r.meses[0]-1].slice(0,3)} a ${MESES[r.meses[r.meses.length-1]-1].slice(0,3)}</small>`:""}</td>
       <td><div class="row-actions">
         <button class="icon-btn" onclick="editRec('${r.id}')" title="Editar">✎</button>
         <button class="icon-btn" onclick="toggleRecActivo('${r.id}')" title="Activar/Desactivar">⏻</button>
@@ -2505,7 +2505,7 @@ function ultimoImporteFijo(r){
 }
 function crearNuevoMes(){
   const gastosRec = state.recurrentes.filter(r=>r.activo).map(r=>({
-    id:r.id, tipo:"Gasto", descripcion:r.descripcion, categoria:r.categoria, importe:ultimoImporteFijo(r), medioPago:r.medioPago
+    id:r.id, tipo:"Gasto", descripcion:r.descripcion, categoria:r.categoria, importe:ultimoImporteFijo(r), medioPago:r.medioPago, meses:r.meses||null
   }));
   // Ingresos recurrentes: se toman de la ocurrencia más reciente de cada ingreso marcado
   // como recurrente en Movimientos, así no hace falta cargarlos a mano cada mes.
@@ -2550,6 +2550,7 @@ function crearNuevoMes(){
       const valInput = document.querySelector(`.nm_val[data-id="${item.id}"]`);
       const yaExiste = state.movimientos.some(m=>m.tipo===item.tipo && m.mesRef===mesDestino && m.anio===anioDestino && m.descripcion===item.descripcion);
       if(yaExiste) return;
+      if(Array.isArray(item.meses) && item.meses.length && !item.meses.includes(MESES.indexOf(mesDestino)+1)) return;
       state.movimientos.push({
         id:crypto.randomUUID(), fecha:`${anioDestino}-${String(MESES.indexOf(mesDestino)+1).padStart(2,'0')}-01`,
         mesRef:mesDestino, anio:anioDestino, tipo:item.tipo, categoria:item.categoria, subcategoria:"",
@@ -3718,7 +3719,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-22.89";
+const APP_BUILD = "2026-12-22.90";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();
