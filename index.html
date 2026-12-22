@@ -3204,11 +3204,15 @@ function renderPlan(){
       <p class="pl-help" style="margin:4px 0 8px">${baseD>0&&p.deudaInicialFecha?`Empezaste en <b>${fmtMoney(baseD)}</b> (${impEsc(p.deudaInicialFecha.split("-").reverse().join("/"))}). ${bajo>0?`Ya bajaste <b class="pl-good">${fmtMoney(bajo)}</b>. 💪`:`Todavía no bajó: lo vas a ver apenas empieces a pagar de más.`}`:""}</p>
       <div class="pl-line"><span>Tarjetas</span><b>${fmtMoney(dt.tarj)}</b></div>
       <div class="pl-line"><span>Cuotas de préstamos que faltan</span><b>${fmtMoney(dt.prest)}</b></div>
-    </div>
+      <div class="pl-line"><span>Fondo de emergencia (ahorro)</span><b class="pl-good">${fmtMoney(Number(state.config.fondoEmergencia)||0)}</b></div>
+    </div>`;
+  const pasosHTML = `
     <div class="pl-step"><h3>✅ Tu plan en 3 pasos <small style="font-weight:500;opacity:.7">(${hechos}/3)</small></h3>
       ${PLAN_PASOS.map((t,i)=>`<label class="imp-ck"><input type="checkbox" data-paso="${i}" ${p.pasos[i]?"checked":""}> <span>${t}</span></label>`).join("")}
-    </div>` + planEsteMesHTML(p);
-  root.innerHTML = topHTML + `
+    </div>`;
+  root.innerHTML = topHTML + planEsteMesHTML(p) + `
+    <details class="pl-step pl-fold" ${window.__plMas?"open":""} ontoggle="window.__plMas=this.open"><summary>🧰 Más herramientas (opcional)</summary>
+    ${pasosHTML}
     <p class="pl-help" style="margin-top:0">Completá cada número y tocá <b>“Listo, calcular”</b> (o cerrá el teclado): el plan se actualiza solo. No es asesoramiento financiero.</p>
 
 ${aguiMes ? `    <div class="pl-step"><h3><i>1</i>Mi aguinaldo</h3>
@@ -3274,6 +3278,7 @@ ${aguiMes ? `    <div class="pl-step"><h3><i>1</i>Mi aguinaldo</h3>
         <li>Con las tarjetas saldadas, mandá todo lo que se libera al fondo de emergencia.</li>
       </ol>
       <p class="pl-note">Si tenés dudas con un banco o un refinanciamiento, consultalo con tu banco o un asesor: yo solo hago las cuentas con lo que cargaste.</p>
+    </details>
     </details>`;
 }
 document.getElementById("planRoot").addEventListener("change", (e)=>{
@@ -3724,7 +3729,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-22.92";
+const APP_BUILD = "2026-12-22.93";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();
