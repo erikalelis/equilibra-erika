@@ -3091,11 +3091,15 @@ function planEsteMes(p){
   const tj = (state.tarjetas||[]).filter(t=>t.estado!=="Inactiva").map(t=>({t, saldo:(Number(t.saldoFinanciado)>0?Number(t.saldoFinanciado):(Number(t.consumo)||0))})).filter(x=>x.saldo>0);
   const chicas = ym===primerYm ? tj.filter(x=>x.saldo<=400000) : [];
   const grandes = tj.filter(x=>x.saldo>400000).sort((a,b)=>b.saldo-a.saldo);
-  const sobre = (p.sobreM && p.sobreM[ym]!==undefined) ? Number(p.sobreM[ym])||0 : ((m.sobreM && m.sobreM[ym]!==undefined) ? Number(m.sobreM[ym])||0 : (Number(p.sobre)||0));
   const totalIng = sum(ingresos), totalFijos = sum(fijos), totalCuotas = sum(cuotas), totalChicas = chicas.reduce((x,i)=>x+i.saldo,0);
-  const aVisa = totalIng - totalFijos - totalCuotas - totalChicas - sobre;
   const minimo = grandes.reduce((x,i)=>x+(Number(i.t.pagoMinimo)||0),0);
-  return { ym, primerYm, hoy, ingresos, fijos, cuotas, chicas, grandes, sobre, totalIng, totalFijos, totalCuotas, totalChicas, aVisa, minimo };
+  const disp = totalIng - totalFijos - totalCuotas - totalChicas;
+  // Para vivir: lo que escribiste vos para ese mes; si no, lo máximo que alcanza después del mínimo de la tarjeta (sale solo de tus ingresos).
+  const expl = (p.sobreM && p.sobreM[ym]!==undefined) ? Number(p.sobreM[ym])||0 : ((m.sobreM && m.sobreM[ym]!==undefined) ? Number(m.sobreM[ym])||0 : null);
+  const sobreCalc = expl===null;
+  const sobre = sobreCalc ? Math.max(0, disp - minimo) : expl;
+  const aVisa = disp - sobre;
+  return { ym, primerYm, hoy, ingresos, fijos, cuotas, chicas, grandes, sobre, sobreCalc, totalIng, totalFijos, totalCuotas, totalChicas, aVisa, minimo };
 }
 function planEsteMesHTML(p){
   const e = planEsteMes(p); if(!e) return "";
@@ -3114,7 +3118,8 @@ function planEsteMesHTML(p){
       ${det("Lo fijo (alquiler, servicios…)", "− "+fmtMoney(e.totalFijos), e.fijos, i=>`<div class="pl-line"><span>${impEsc(i.n)}</span><span>${fmtMoney(i.m)}</span></div>`)}
       ${det("Cuotas de préstamos", "− "+fmtMoney(e.totalCuotas), e.cuotas, i=>`<div class="pl-line"><span>${impEsc(i.n)} · día ${i.dia} · ${i.nro}/${i.total}</span><span>${fmtMoney(i.m)}</span></div>`)}
       ${e.chicas.length ? det("Tarjetas chicas (pagar completas)", "− "+fmtMoney(e.totalChicas), e.chicas, i=>`<div class="pl-line"><span>${impEsc(i.t.nombre)}${i.t.vencimiento?` · vence ${impEsc(i.t.vencimiento)}`:""}</span><span>${fmtMoney(i.saldo)}</span></div>`) : ""}
-      <div class="pl-row" style="margin-top:8px">${planInp("Para vivir con débito (comida, transporte, delivery)","sobre", e.sobre, `data-ym="${e.ym}"`)}</div>
+      <div class="pl-row" style="margin-top:8px">${planInp(e.sobreCalc?"Máximo para vivir con débito (comida, transporte, delivery)":"Para vivir con débito (comida, transporte, delivery)","sobre", e.sobre, `data-ym="${e.ym}"`)}</div>
+      ${e.sobreCalc ? `<p class="pl-help" style="margin:2px 0 4px">No es plata que sobra: es lo máximo que alcanza con tus ingresos después de pagar todo lo de arriba y el mínimo de la tarjeta. Si escribís otro número, lo usa.</p>` : ""}
       <p class="pl-help" style="margin:2px 0 8px">${e.sobre>0 ? `Son unos <b>${fmtMoney(Math.round(e.sobre/4.3/1000)*1000)} por semana</b>. Sin usar las tarjetas.` : "Este mes no gastás en Argentina."}</p>
       ${linea("Va a "+impEsc(visa), fmtMoney(Math.max(0,e.aVisa)), e.aVisa<0?"#b3261e":"")}
       ${alerta}
@@ -3719,7 +3724,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-22.90";
+const APP_BUILD = "2026-12-22.91";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();
