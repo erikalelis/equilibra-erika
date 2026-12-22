@@ -2718,7 +2718,7 @@ function renderDeudas(){
   const ym = ymStr(currentMes, currentAnio);
   const todos = state.deudas.map(d=>({d, c:cuotaEnMes(d,ym), nro:nroCuota(d,ym)}));
   const activas = todos.filter(x=>x.c).sort((a,b)=> a.c.fecha < b.c.fecha ? -1 : 1);
-  const futuros = todos.filter(x=>!x.c && x.d.estado!=="Inactiva" && x.d.anclaYM && x.nro<1);
+  const futuros = todos.filter(x=>!x.c && x.d.estado!=="Inactiva" && x.d.anclaYM && (x.nro<1 || (x.d.desdeYM && ym < x.d.desdeYM)));
   const cerrados = todos.filter(x=>!x.c && (x.d.estado==="Inactiva" || x.nro>Number(x.d.cuotasTotales)));
 
   const estaPagada = x=>{ const m = movDeCuota(state, x.d, ym); return !!(m && m.estado==="Pagado"); };
@@ -2761,7 +2761,7 @@ function renderDeudas(){
 
   document.getElementById("prestFuturos").innerHTML = futuros.length ? `
     <h3 class="section-title">Empiezan más adelante</h3>
-    <div class="reco-items">${futuros.map(x=>`<div class="reco-item"><div class="txt"><strong>${x.d.nombre}</strong> — primera cuota en ${ymLabel(ymAdd(x.d.anclaYM, 1-(Number(x.d.anclaNro)||1)))}, ${x.d.cuotasTotales} cuota${x.d.cuotasTotales===1?'':'s'} de ${fmtMoney(x.d.cuotaMensual)}.
+    <div class="reco-items">${futuros.map(x=>`<div class="reco-item"><div class="txt"><strong>${x.d.nombre}</strong> — ${(Number(x.d.anclaNro)||1)>1 && x.d.desdeYM && ym < x.d.desdeYM ? `la próxima es la cuota ${x.d.anclaNro} de ${x.d.cuotasTotales} en ${ymLabel(x.d.desdeYM)}, de ${fmtMoney(x.d.cuotaMensual)} (día ${x.d.dia||1}).` : `primera cuota en ${ymLabel(ymAdd(x.d.anclaYM, 1-(Number(x.d.anclaNro)||1)))}, ${x.d.cuotasTotales} cuota${x.d.cuotasTotales===1?'':'s'} de ${fmtMoney(x.d.cuotaMensual)}.`}
       <button class="icon-btn" onclick="editDeuda('${x.d.id}')" title="Editar">✎</button></div></div>`).join("")}</div>` : "";
 
   document.getElementById("prestCerrados").innerHTML = cerrados.length ? `
@@ -3703,7 +3703,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-19.86";
+const APP_BUILD = "2026-12-21.87";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();
