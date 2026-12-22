@@ -1019,6 +1019,7 @@ function agregarFijosDelMes(mes, anio, st){
     .filter(m=>m.tipo===tipo && m.descripcion===desc && (m.fecha||"") < ym+"-01" && !m.origenPrestamo)
     .sort((a,b)=> (a.fecha||"") < (b.fecha||"") ? -1 : 1);
   (st.recurrentes||[]).filter(r=>r.activo && r.categoria!=="Préstamos").forEach(r=>{
+    if(Array.isArray(r.meses) && r.meses.length && !r.meses.includes(MESES.indexOf(mes)+1)) return;   // gasto que solo va en ciertos meses
     if(existe("Gasto", r.descripcion)) return;
     const ult = previos("Gasto", r.descripcion).pop();
     const dia = Math.min(parseInt(r.fechaHabitual)||parseInt(r.vencimiento)||1, diasDelMes(ym));
@@ -3339,7 +3340,7 @@ function impArmarPropuesta(r){
   const movs = state.movimientos;
   const fechaDup = (fecha, imp, tipo) => movs.some(m=>m.tipo===tipo && Math.abs(Number(m.importe)-imp)<1 && (!fecha || m.fecha===fecha));
   impProp = {
-    notas: r.notas||"", plan: r.plan||null, fondo: Number(r.fondo)||0, syncPrest: Array.isArray(r.sync_prestamos)?r.sync_prestamos:null, syncTarj: Array.isArray(r.sync_tarjetas)?r.sync_tarjetas:null, syncIng: Array.isArray(r.sync_ingresos)?r.sync_ingresos:null,
+    notas: r.notas||"", plan: r.plan||null, fondo: Number(r.fondo)||0, syncPrest: Array.isArray(r.sync_prestamos)?r.sync_prestamos:null, syncTarj: Array.isArray(r.sync_tarjetas)?r.sync_tarjetas:null, syncIng: Array.isArray(r.sync_ingresos)?r.sync_ingresos:null, ajusteRec: Array.isArray(r.ajuste_recurrentes)?r.ajuste_recurrentes:null,
     tarjetas: (r.tarjetas||[]).map(t=>({ ...t, cardId: impMatchTarjeta(t.nombre), usaSaldo: t.saldo_total>0, usaMin: t.pago_minimo>0, usaPago: t.pagado>0 })),
     prestamos: (r.prestamos||[]).filter(p=>p.cuota_mensual>0).map(p=>{
       const pn = impNorm(p.nombre);
@@ -3575,6 +3576,18 @@ function impAplicar(){
     nM++;
   });
   if(P.plan && P.plan.mes){ const pl=planGet(); pl.mes = P.plan.mes; if(P.plan.sobre>0 && !(Number(pl.sobre)>0)) pl.sobre = Number(P.plan.sobre); }
+  if(P.ajusteRec && P.ajusteRec.length){
+    P.ajusteRec.forEach(ar=>{
+      const rx = new RegExp(ar.match, "i"), ok = t=> rx.test(impNorm(t||""));
+      (state.recurrentes||[]).forEach(r=>{ if(ok(r.descripcion)){ r.meses = ar.meses.slice(); } });
+      const yms = new Set(ar.borrar||[]);
+      state.movimientos = state.movimientos.filter(m=>{
+        if(m.tipo!=="Gasto" || m.origenPrestamo || m.origenTarjeta) return true;
+        const ym = ymStr(m.mesRef, m.anio);
+        return !(yms.has(ym) && ok(m.descripcion));
+      });
+    });
+  }
   if(P.fondo>0){ state.config.fondoEmergencia = Math.round(P.fondo); }
   if(P.plan && P.plan.aguinaldo>0){ const pl=planGet(); if(!(Number(pl.aguinaldo)>0)) pl.aguinaldo = Number(P.plan.aguinaldo); }
   if(P.plan && P.plan.forzar){ const pl=planGet(); ['aguinaldo','pctEmerg'].forEach(k=>{ if(P.plan.forzar[k]!==undefined) pl[k] = Number(P.plan.forzar[k])||0; }); }
@@ -3705,7 +3718,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-21.88";
+const APP_BUILD = "2026-12-22.89";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();
