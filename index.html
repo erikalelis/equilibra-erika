@@ -3558,6 +3558,8 @@ function impAplicar(){
       }
       Object.assign(d, { nombre:sp.nombre, entidad:sp.entidad||d.entidad||"", cuotaMensual:Math.round(sp.cuota_mensual*100)/100, cuotasTotales:total, anclaYM:ym, desdeYM:ym, anclaNro:nro, dia, estado:"Activa", observaciones:"Actualizado por Claude" });
       if(sp.dias_por_cuota) d.diaPorCuota = sp.dias_por_cuota; else delete d.diaPorCuota;
+      if(sp.importes_por_cuota){ d.importesPorCuota = Object.assign({}, d.importesPorCuota||{}, sp.importes_por_cuota); }
+      if(sp.reemplaza){ const r=sp.reemplaza, sm=ymSplit(r.ym), nd=impNorm(r.desc||""); state.movimientos = state.movimientos.filter(m=>!(m.tipo==="Gasto" && m.mesRef===sm.mes && m.anio===sm.anio && !m.origenPrestamo && !m.origenTarjeta && Math.round(Number(m.importe))===Math.round(r.importe) && impNorm(m.descripcion).includes(nd))); }
       usados.add(d.id);
       if(Array.isArray(sp.pagadas)&&sp.pagadas.length){ try{ actualizarMovsPrestamos(); }catch(e){} state.movimientos.filter(m=>m.origenPrestamo===d.id&&sp.pagadas.includes(m.cuotaNro)).forEach(m=>{ m.estado="Pagado"; }); }
     });
@@ -3703,7 +3705,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-21.87";
+const APP_BUILD = "2026-12-21.88";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();
