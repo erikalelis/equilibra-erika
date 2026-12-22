@@ -3118,8 +3118,8 @@ function planEsteMesHTML(p){
       ${det("Lo fijo (alquiler, servicios…)", "− "+fmtMoney(e.totalFijos), e.fijos, i=>`<div class="pl-line"><span>${impEsc(i.n)}</span><span>${fmtMoney(i.m)}</span></div>`)}
       ${det("Cuotas de préstamos", "− "+fmtMoney(e.totalCuotas), e.cuotas, i=>`<div class="pl-line"><span>${impEsc(i.n)} · día ${i.dia} · ${i.nro}/${i.total}</span><span>${fmtMoney(i.m)}</span></div>`)}
       ${e.chicas.length ? det("Tarjetas chicas (pagar completas)", "− "+fmtMoney(e.totalChicas), e.chicas, i=>`<div class="pl-line"><span>${impEsc(i.t.nombre)}${i.t.vencimiento?` · vence ${impEsc(i.t.vencimiento)}`:""}</span><span>${fmtMoney(i.saldo)}</span></div>`) : ""}
-      <div class="pl-row" style="margin-top:8px">${planInp(e.sobreCalc?"Máximo para vivir con débito (comida, transporte, delivery)":"Para vivir con débito (comida, transporte, delivery)","sobre", e.sobre, `data-ym="${e.ym}"`)}</div>
-      ${e.sobreCalc ? `<p class="pl-help" style="margin:2px 0 4px">No es plata que sobra: es lo máximo que alcanza con tus ingresos después de pagar todo lo de arriba y el mínimo de la tarjeta. Si escribís otro número, lo usa.</p>` : ""}
+      <div class="pl-row" style="margin-top:8px">${planInp(e.sobreCalc?"Te queda para vivir este mes (débito)":"Para vivir con débito (comida, transporte, delivery)","sobre", e.sobre, `data-ym="${e.ym}"`)}</div>
+      ${e.sobreCalc ? `<p class="pl-help" style="margin:2px 0 4px">Es lo que queda de lo que cobrás después de pagar todo lo de arriba y el mínimo de la tarjeta. Es para comida, transporte y delivery, solo con débito. Si escribís otro número, lo usa.</p>` : ""}
       <p class="pl-help" style="margin:2px 0 8px">${e.sobre>0 ? `Son unos <b>${fmtMoney(Math.round(e.sobre/4.3/1000)*1000)} por semana</b>. Sin usar las tarjetas.` : "Este mes no gastás en Argentina."}</p>
       ${linea("Va a "+impEsc(visa), fmtMoney(Math.max(0,e.aVisa)), e.aVisa<0?"#b3261e":"")}
       ${alerta}
@@ -3724,7 +3724,7 @@ document.getElementById("btnMoreMenu").onclick = ()=>{
 
 /* ===================== CONFIABILIDAD ===================== */
 const APP_VERSION = "Equilibra v4.1 · 30/09/2026";
-const APP_BUILD = "2026-12-22.91";
+const APP_BUILD = "2026-12-22.92";
 function diasDesdeRespaldo(){ if(!state.ultimoRespaldo) return null; return Math.floor((Date.now()-new Date(state.ultimoRespaldo).getTime())/86400000); }
 function notaRespaldo(){
   const d = diasDesdeRespaldo();
